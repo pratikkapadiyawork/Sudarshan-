@@ -40,6 +40,7 @@
   <div class="choose" id="presets" role="radiogroup" aria-label="Length of practice"></div>
 
   <button id="beginBtn" class="begin" data-i="begin">Begin practice</button>
+  <button class="soundline" data-open="sound" id="homeSound"></button>
 
   <ol class="path" id="sequence" aria-label="The sequence"></ol>
 
@@ -67,8 +68,23 @@
   <div class="chrome" id="chrome">
     <div class="meta">
       <span><b id="stageLeft">—</b> <i data-i="l_stage">left in stage</i></span>
-      <span><b id="totalLeft">—</b> <i data-i="l_total">left in total</i></span>
       <span><b id="bpm">—</b> <i data-i="l_bpm">breaths a minute</i></span>
+    </div>
+    <div class="scrubber">
+      <div class="scrub" id="scrub" role="slider" tabindex="0" aria-label="Timeline" aria-valuemin="0">
+        <div class="scrub-track" id="scrubTrack"></div>
+        <div class="scrub-thumb" id="scrubThumb"></div>
+        <div class="scrub-tip" id="scrubTip" hidden></div>
+      </div>
+      <div class="scrub-times">
+        <button id="back15" class="skip" aria-label="Back 15 seconds"><svg viewBox="0 0 24 24"><path d="M11 7L6 12l5 5M18 7l-5 5 5 5"/></svg>15</button>
+        <span><b id="elapsed">0:00</b> / <span id="totalTime2">0:00</span></span>
+        <button id="fwd15" class="skip" aria-label="Forward 15 seconds">15<svg viewBox="0 0 24 24"><path d="M13 7l5 5-5 5M6 7l5 5-5 5"/></svg></button>
+      </div>
+    </div>
+    <div class="pills">
+      <button class="pill" id="ambPill" aria-pressed="true"></button>
+      <button class="pill" id="sohumPill" aria-pressed="true"></button>
     </div>
     <div class="controls">
       <button id="endBtn" class="ctl" aria-label="End session" title="End (Esc)">
@@ -79,7 +95,7 @@
         <svg viewBox="0 0 24 24" id="playIcon"><path d="M9 6v12M15 6v12"/></svg></button>
       <button id="nextBtn" class="ctl" aria-label="Next stage" title="Next stage (→)">
         <svg viewBox="0 0 24 24"><path d="M7 6l7 6-7 6M17 6v12"/></svg></button>
-      <button class="ctl" data-open="settings" aria-label="Sound and voice" title="Sound & voice">
+      <button class="ctl" data-open="sound" aria-label="Sound" title="Sound">
         <svg viewBox="0 0 24 24"><path d="M4 9h3l5-4v14l-5-4H4zM16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11"/></svg></button>
     </div>
     <p class="hint" data-i="hint">If you feel dizzy, stop and breathe normally.</p>
@@ -130,6 +146,23 @@
   <div class="bar"><i id="prepBar"></i></div>
 </dialog>
 
+<!-- ───────────── SOUND ───────────── -->
+<dialog id="sound" class="veil">
+  <form method="dialog" class="settings">
+    <div class="veil-head"><h2 id="sndTitle">Sound</h2><button class="x" value="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <label class="switchrow"><span id="sndBg">Background sound</span><input type="checkbox" id="ambOn" role="switch"><i></i></label>
+    <div class="scenes" id="scenes" role="radiogroup"></div>
+    <label class="check"><input type="checkbox" id="drone"> <span id="sndDrone">Add tanpura drone</span></label>
+    <label class="slider"><span id="sndBgVol">Background volume</span><input type="range" id="volAmb" min="0" max="1" step="0.05"></label>
+    <h3 id="sndSohum">So Hum</h3>
+    <label class="switchrow"><span id="sndSohumSub"></span><input type="checkbox" id="soHum" role="switch"><i></i></label>
+    <label class="slider"><span id="sndMantraVol">Chant volume</span><input type="range" id="volMantra" min="0" max="1" step="0.05"></label>
+    <h3 id="sndVoiceH">Voice</h3>
+    <label class="slider"><span id="sndVoiceVol">Guide voice</span><input type="range" id="volVoice" min="0" max="1" step="0.05"></label>
+    <label class="slider"><span id="sndCueVol">Breath sound</span><input type="range" id="volCues" min="0" max="1" step="0.05"></label>
+  </form>
+</dialog>
+
 <!-- ───────────── SETTINGS ───────────── -->
 <dialog id="settings" class="veil">
   <form method="dialog" class="settings">
@@ -147,7 +180,9 @@
     <label class="field" id="deviceVoiceField">Device voice
       <select id="deviceVoice"></select>
     </label>
-    <label class="check"><input type="checkbox" id="voiceCounts"> Say "in", "hold", "out" during Ujjayi</label>
+    <label class="field"><span data-i="countsLabel">Spoken counts in Ujjayi</span>
+      <select id="voiceCounts"><option value="first"></option><option value="all"></option><option value="off"></option></select>
+    </label>
     <button type="button" class="link" id="testVoice">Play a sample</button>
 
     <h3>Sound</h3>
@@ -160,17 +195,6 @@
       </select>
     </label>
     <label class="check"><input type="checkbox" id="omDrone"> Hum a low Om to chant along with</label>
-    <label class="field">Background
-      <select id="ambience">
-        <option value="drone">Tanpura drone</option>
-        <option value="ocean">Ocean</option>
-        <option value="wind">Soft wind</option>
-        <option value="none">Silence</option>
-      </select>
-    </label>
-    <label class="slider">Voice <input type="range" id="volVoice" min="0" max="1" step="0.05"></label>
-    <label class="slider">Breath cues <input type="range" id="volCues" min="0" max="1" step="0.05"></label>
-    <label class="slider">Background <input type="range" id="volAmb" min="0" max="1" step="0.05"></label>
 
     <h3>Practice</h3>
     <p class="soft small">Changes apply when you next begin.</p>
@@ -201,7 +225,7 @@
       <dt>Rest <span lang="sa">विश्राम</span></dt><dd>Lying down in stillness while the effects settle.</dd>
     </dl>
     <p class="soft small">Sources: Zope &amp; Zope, International Journal of Yoga, 2013; Brown &amp; Gerbarg, Journal of Alternative and Complementary Medicine, 2005; Frontiers in Psychology, 2024, 15:1327119.</p>
-    <p class="soft small">Voice made with the open-source Kokoro text-to-speech model.</p>
+    <p class="soft small" id="credits">Hindi voice: Piper "rohan" model trained on IIT Madras Indic TTS data. English voice: Kokoro (Apache-2.0). Nature recordings via the Blanket project: birds by kvgarlic (CC0), stream by gluckose (CC0), wind by felix.blume (CC0), crickets by Lisa Redfern (public domain), waves by Luftrum (CC BY), rain by alex36917 (CC BY); edited by Porrumentzio.</p>
     <p class="soft small">This is an independent, free practice companion. It doesn't replace a certified teacher or medical care.</p>
     <h3>Keys</h3>
     <p class="soft small">Space pauses and resumes. The arrow keys move between stages. Esc ends the session.</p>

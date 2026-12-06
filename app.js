@@ -13,11 +13,33 @@ const store = {
   set(k, v) { try { localStorage.setItem("sudarshan." + k, JSON.stringify(v)); } catch (e) {} },
 };
 const DEFAULTS = {
-  lang: "hi", preset: "standard", voiceMode: "auto", deviceVoice: "", voiceCounts: false,
-  cueStyle: "breath", omDrone: true, ambience: "drone",
-  volVoice: 0.9, volCues: 0.65, volAmb: 0.3, kriyaRounds: 3, restMin: 5, pace: {},
+  lang: "hi", preset: "standard", voiceMode: "auto", deviceVoice: "", voiceCounts: "first",
+  cueStyle: "breath", omDrone: true, scene: "jungle", ambOn: true, drone: false, soHum: true,
+  volVoice: 0.9, volCues: 0.55, volAmb: 0.55, volMantra: 0.8, kriyaRounds: 3, restMin: 5, pace: {},
 };
 const cfg = Object.assign({}, DEFAULTS, store.get("cfg", {}));
+// migrate settings from earlier versions
+if (typeof cfg.voiceCounts === "boolean") cfg.voiceCounts = cfg.voiceCounts ? "all" : "first";
+if ("ambience" in cfg) {
+  const map = { ocean: "ocean", wind: "forest", drone: "tanpura" };
+  if (cfg.ambience === "none") cfg.ambOn = false; else if (map[cfg.ambience]) cfg.scene = map[cfg.ambience];
+  delete cfg.ambience;
+}
+
+// Soundscapes: layer mixes of real recordings (see /sounds and CREDITS.md)
+const SCENES = {
+  jungle: { birds: 0.85, "summer-night": 0.35, stream: 0.3, wind: 0.12 },
+  forest: { stream: 0.8, birds: 0.4, wind: 0.22 },
+  ocean: { waves: 0.95, wind: 0.2 },
+  rain: { rain: 0.9, "summer-night": 0.12 },
+  night: { "summer-night": 0.85, stream: 0.18 },
+  tanpura: {},
+};
+function playScene() {
+  audio.ambOn = cfg.ambOn;
+  if (!cfg.ambOn) { audio.stopAmbience(); return; }
+  audio.startScene(cfg.scene, SCENES[cfg.scene], cfg.drone || cfg.scene === "tanpura");
+}
 const save = () => store.set("cfg", cfg);
 let L = STR[cfg.lang] || STR.hi;
 
@@ -54,7 +76,7 @@ function startPlayback() {
   if (P.voiceIdx < 0) P.voiceIdx = tl.voices.length;
   P.running = true;
   ticker.postMessage(1);
-  if (cfg.ambience !== "none" && !audio.amb) audio.startAmbience(cfg.ambience);
+  playScene();
   wake(true); setPlayIcon(); nudge();
   schedule();
 }
@@ -106,7 +128,12 @@ function cue(step, when) {
     if (step.style === "ujjayi") audio.pip(step.phase === "hold" ? 880 : 587, when, 0.25, 0.05);
     return;
   }
-  if (style === "breath") audio.breath(step.phase, when, step.dur, step.style);
+  const mantra = cfg.soHum && step.style && step.style.startsWith("kriya");
+  if (mantra) {
+    const clip = voice.pickMantra(step.phase === "in" ? "so" : "hum", step.dur);
+    if (clip) audio.playMantra(clip[1], when, step.dur * 0.95);
+  }
+  if (style === "breath") audio.breath(step.phase, when, step.dur, step.style, mantra);
   else if (style === "bowl" && step.dur >= 1.2) audio.bowl(when, step.phase === "in" ? 329.6 : 261.6, Math.min(3, step.dur * 1.4), 0.09);
   else audio.pip(step.phase === "in" ? 660 : 440, when, 0.1, 0.12, "triangle");
 }
@@ -117,6 +144,15 @@ const SMALL = 0.78, BIG = 1.0;
 let lastStage = null;
 
 function buildTrack() {
+  const st = $("scrubTrack"); st.innerHTML = "";
+  tl.stages.forEach((s) => {
+    const seg = document.createElement("div");
+    seg.className = "seg"; seg.style.flex = String(s.end - s.start);
+    seg.style.setProperty("--c", DOT[s.key]); seg.innerHTML = "<i></i>";
+    st.appendChild(seg);
+  });
+  $("scrub").setAttribute("aria-valuemax", String(Math.round(tl.total)));
+  $("totalTime2").textContent = fmt(tl.total);
   const track = $("track"); track.innerHTML = "";
   tl.stages.forEach((s) => {
     const seg = document.createElement("div");
@@ -154,6 +190,8 @@ function render() {
     case "chant": b = BIG - 0.16 * x; word = x < 0.25 ? L.phase.a : x < 0.5 ? L.phase.u : L.phase.m; glow = 0.75 + 0.1 * Math.sin(pos * 9); break;
     default: b = 0.86 + 0.03 * Math.sin((pos * 2 * Math.PI) / 10); glow = 0.55; calm = true;
   }
+  if (cfg.soHum && st.style && st.style.startsWith("kriya") && (st.phase === "in" || st.phase === "out"))
+    word = st.phase === "in" ? L.phase.so : L.phase.hum;
   if (!P.running && P.started) { word = L.phase.paused; calm = true; }
 
   root.style.setProperty("--breath", b.toFixed(4));
@@ -167,12 +205,19 @@ function render() {
   $("sub").textContent = st.sub || "";
   $("bpm").textContent = st.bpm ? String(Math.round(st.bpm * 10) / 10) : "—";
   $("stageLeft").textContent = fmt(stage.end - pos);
-  $("totalLeft").textContent = fmt(tl.total - pos);
+  const shown = drag.on ? drag.pos : pos;
+  $("elapsed").textContent = fmt(shown);
+  const scrubSegs = $("scrubTrack").children;
   [...$("track").children].forEach((seg, i) => {
     const s = tl.stages[i];
     const f = pos >= s.end ? 1 : pos <= s.start ? 0 : (pos - s.start) / (s.end - s.start);
     seg.firstChild.style.transform = `scaleX(${f.toFixed(4)})`;
+    const g = shown >= s.end ? 1 : shown <= s.start ? 0 : (shown - s.start) / (s.end - s.start);
+    if (scrubSegs[i]) scrubSegs[i].firstChild.style.transform = `scaleX(${g.toFixed(4)})`;
   });
+  placeThumb(shown);
+  $("scrub").setAttribute("aria-valuenow", String(Math.round(shown)));
+  $("scrub").setAttribute("aria-valuetext", `${L.stage[stage.key]}, ${fmt(shown)}`);
 }
 
 function frame() {
@@ -196,6 +241,102 @@ function nudge() {
   if (P.running) idleT = setTimeout(() => document.body.classList.add("immersed"), 5000);
 }
 ["pointermove", "pointerdown", "keydown"].forEach((e) => document.addEventListener(e, nudge, { passive: true }));
+
+// ── touch timeline ──────────────────────────────────────────
+// Segment widths are proportional to stage length; map a pixel to a session time
+// through the same segment layout (segments are separated by 3px gaps).
+const drag = { on: false, pos: 0 };
+function segRects() { return [...$("scrubTrack").children].map((el) => el.getBoundingClientRect()); }
+function timeAtX(x) {
+  const r = segRects();
+  for (let i = 0; i < r.length; i++) {
+    const s = tl.stages[i];
+    if (x <= r[i].right || i === r.length - 1) {
+      const f = Math.min(1, Math.max(0, (x - r[i].left) / r[i].width));
+      return s.start + f * (s.end - s.start);
+    }
+  }
+  return 0;
+}
+function xAtTime(t) {
+  const r = segRects(), host = $("scrub").getBoundingClientRect();
+  const i = Math.max(0, tl.stages.findIndex((s) => t >= s.start && t < s.end));
+  const s = tl.stages[i], rr = r[i] || r[r.length - 1];
+  if (!rr) return 0;
+  return rr.left - host.left + rr.width * Math.min(1, (t - s.start) / (s.end - s.start));
+}
+function placeThumb(t) { if (tl) $("scrubThumb").style.left = xAtTime(t) + "px"; }
+function showTip(t) {
+  const tip = $("scrubTip"), s = tl.stages.find((x) => t >= x.start && t < x.end) || tl.stages[tl.stages.length - 1];
+  tip.hidden = false;
+  tip.innerHTML = `<b>${L.stage[s.key]}</b>${fmt(t)}`;
+  const host = $("scrub").getBoundingClientRect(), x = xAtTime(t);
+  tip.style.left = Math.min(host.width - 70, Math.max(70, x)) + "px";
+}
+(function bindScrub() {
+  const el = $("scrub");
+  el.addEventListener("pointerdown", (e) => {
+    if (!tl) return;
+    el.setPointerCapture(e.pointerId); drag.on = true; el.classList.add("dragging"); $("chrome").classList.add("dragging");
+    drag.pos = timeAtX(e.clientX); showTip(drag.pos); render();
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!drag.on) return;
+    drag.pos = timeAtX(e.clientX); showTip(drag.pos); render(); nudge();
+  });
+  const end = () => {
+    if (!drag.on) return;
+    drag.on = false; el.classList.remove("dragging"); $("chrome").classList.remove("dragging"); $("scrubTip").hidden = true;
+    seek(drag.pos);
+  };
+  el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
+  el.addEventListener("keydown", (e) => {
+    if (!tl) return;
+    const step = e.shiftKey ? 30 : 5;
+    if (e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); seek(P.clock() + step); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); e.stopPropagation(); seek(P.clock() - step); }
+    else if (e.key === "Home") { e.preventDefault(); seek(0); }
+  });
+})();
+$("back15").onclick = () => tl && seek(P.clock() - 15);
+$("fwd15").onclick = () => tl && seek(P.clock() + 15);
+
+// ── sound: scenes, background on/off, So-Hum ───────────────
+function setVolumes() {
+  audio.setVolume("voice", cfg.volVoice); audio.setVolume("cues", cfg.volCues);
+  audio.setVolume("ambience", cfg.volAmb); audio.setVolume("mantra", cfg.volMantra);
+}
+function renderSound() {
+  $("scenes").innerHTML = Object.keys(SCENES).map((k) =>
+    `<button type="button" role="radio" data-scene="${k}" aria-checked="${k === cfg.scene}"><b>${L.scene[k]}</b><span>${L.sceneSub[k]}</span></button>`).join("");
+  $("scenes").classList.toggle("disabled", !cfg.ambOn);
+  $("scenes").querySelectorAll("button").forEach((b) => (b.onclick = () => {
+    cfg.scene = b.dataset.scene; save(); renderSound(); audio.init(); setVolumes(); playScene(); previewing = !P.running;
+  }));
+  $("ambOn").checked = cfg.ambOn; $("drone").checked = cfg.drone; $("soHum").checked = cfg.soHum;
+  $("volAmb").value = cfg.volAmb; $("volMantra").value = cfg.volMantra; $("volVoice").value = cfg.volVoice; $("volCues").value = cfg.volCues;
+  const t = L.snd;
+  $("sndTitle").textContent = t.title; $("sndBg").textContent = t.bg; $("sndDrone").textContent = t.drone;
+  $("sndBgVol").textContent = t.bgVol; $("sndSohum").textContent = t.sohum; $("sndSohumSub").textContent = t.sohumSub;
+  $("sndMantraVol").textContent = t.mantraVol; $("sndVoiceH").textContent = L.ui.settings; $("sndVoiceVol").textContent = t.voiceVol; $("sndCueVol").textContent = t.cueVol;
+  const sceneName = L.scene[cfg.scene];
+  $("ambPill").textContent = t.pill(sceneName, cfg.ambOn); $("ambPill").setAttribute("aria-pressed", String(cfg.ambOn));
+  $("sohumPill").textContent = cfg.soHum ? t.sohumOn : t.sohumOff; $("sohumPill").setAttribute("aria-pressed", String(cfg.soHum));
+  $("homeSound").textContent = t.pill(sceneName, cfg.ambOn) + (cfg.soHum ? ", " + t.sohumOn : "");
+  $("homeSound").classList.toggle("off", !cfg.ambOn);
+}
+let previewing = false;
+function bindSound() {
+  $("ambOn").onchange = (e) => { cfg.ambOn = e.target.checked; save(); renderSound(); audio.init(); setVolumes(); playScene(); previewing = !P.running && cfg.ambOn; };
+  $("drone").onchange = (e) => { cfg.drone = e.target.checked; save(); if (P.running || previewing) playScene(); };
+  $("soHum").onchange = (e) => { cfg.soHum = e.target.checked; save(); renderSound(); if (cfg.soHum) { audio.init(); voice.loadMantra(); } };
+  for (const [id, bus] of [["volAmb", "ambience"], ["volMantra", "mantra"], ["volVoice", "voice"], ["volCues", "cues"]])
+    $(id).addEventListener("input", (e) => { cfg[id] = +e.target.value; audio.setVolume(bus, cfg[id]); save(); });
+  $("ambPill").onclick = () => { cfg.ambOn = !cfg.ambOn; save(); renderSound(); playScene(); };
+  $("sohumPill").onclick = () => { cfg.soHum = !cfg.soHum; save(); renderSound(); if (cfg.soHum) voice.loadMantra(); };
+  // stop a home-screen preview when the sheet closes
+  $("sound").addEventListener("close", () => { if (previewing && !P.running) audio.stopAmbience(); previewing = false; });
+}
 
 // ── wake lock ───────────────────────────────────────────────
 let lock = null;
@@ -221,9 +362,10 @@ function show(id) {
 
 async function begin() {
   audio.init();
-  audio.setVolume("voice", cfg.volVoice); audio.setVolume("cues", cfg.volCues); audio.setVolume("ambience", cfg.volAmb);
+  setVolumes();
   voice.voiceURI = cfg.deviceVoice; voice.lang = cfg.lang;
-  const needed = PROMPT_IDS.filter((id) => cfg.voiceCounts || !id.startsWith("cue_"));
+  if (cfg.soHum) voice.loadMantra();
+  const needed = PROMPT_IDS.filter((id) => cfg.voiceCounts !== "off" || !id.startsWith("cue_"));
   if (cfg.voiceMode === "auto") {
     const dlg = $("preparing");
     const t = setTimeout(() => dlg.showModal(), 250);
@@ -234,6 +376,7 @@ async function begin() {
     clearTimeout(t); if (dlg.open) dlg.close();
   } else await voice.prepare(cfg.voiceMode, needed);
 
+  if (cfg.soHum) await voice.loadMantra();
   tl = buildTimeline(practiceParams(), { voiceDur: (id) => voice.duration(id), voiceCounts: cfg.voiceCounts, lang: cfg.lang });
   P.pos = 0; P.started = true; lastStage = null;
   buildTrack();
@@ -277,7 +420,7 @@ function applyLang() {
   document.querySelectorAll("#feel button").forEach((b, i) => (b.textContent = L.ui.feel[i]));
   document.querySelectorAll(".lang button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === cfg.lang)));
   fillDeviceVoices();
-  renderHome(); syncSettings();
+  renderHome(); syncSettings(); renderSound();
 }
 
 function renderHome() {
@@ -310,9 +453,10 @@ function renderHome() {
 
 // ── settings ────────────────────────────────────────────────
 function syncSettings() {
-  $("voiceMode").value = cfg.voiceMode; $("voiceCounts").checked = cfg.voiceCounts;
-  $("cueStyle").value = cfg.cueStyle; $("omDrone").checked = cfg.omDrone; $("ambience").value = cfg.ambience;
-  $("volVoice").value = cfg.volVoice; $("volCues").value = cfg.volCues; $("volAmb").value = cfg.volAmb;
+  $("voiceMode").value = cfg.voiceMode;
+  [...$("voiceCounts").options].forEach((o) => (o.textContent = L.counts[o.value]));
+  $("voiceCounts").value = cfg.voiceCounts;
+  $("cueStyle").value = cfg.cueStyle; $("omDrone").checked = cfg.omDrone;
   $("kriyaRounds").value = cfg.kriyaRounds; $("restMin").value = cfg.restMin;
   const p = practiceParams();
   for (const [id, out] of [["ujjayiBpm", "oUjj"], ["bhastrikaBpm", "oBh"], ["medBpm", "oMed"], ["fastBpm", "oFast"]]) {
@@ -336,19 +480,16 @@ function bindSettings() {
   const on = (id, ev, fn) => $(id).addEventListener(ev, fn);
   on("voiceMode", "change", (e) => { cfg.voiceMode = e.target.value; save(); syncSettings(); });
   on("deviceVoice", "change", (e) => { cfg.deviceVoice = e.target.value; voice.voiceURI = e.target.value; save(); });
-  on("voiceCounts", "change", (e) => { cfg.voiceCounts = e.target.checked; save(); });
+  on("voiceCounts", "change", (e) => { cfg.voiceCounts = e.target.value; save(); });
   on("cueStyle", "change", (e) => { cfg.cueStyle = e.target.value; save(); });
   on("omDrone", "change", (e) => { cfg.omDrone = e.target.checked; save(); });
-  on("ambience", "change", (e) => { cfg.ambience = e.target.value; save(); if (P.running) audio.startAmbience(cfg.ambience); });
-  for (const [id, bus] of [["volVoice", "voice"], ["volCues", "cues"], ["volAmb", "ambience"]])
-    on(id, "input", (e) => { cfg[id] = +e.target.value; audio.setVolume(bus, cfg[id]); save(); });
   on("kriyaRounds", "change", (e) => { cfg.kriyaRounds = +e.target.value; save(); renderHome(); });
   on("restMin", "change", (e) => { cfg.restMin = +e.target.value; save(); renderHome(); });
   for (const id of ["ujjayiBpm", "bhastrikaBpm", "medBpm", "fastBpm"])
     on(id, "input", (e) => { cfg.pace = Object.assign({}, cfg.pace, { [id]: +e.target.value }); save(); syncSettings(); renderHome(); });
   on("resetPace", "click", () => { cfg.pace = {}; save(); syncSettings(); renderHome(); });
   on("testVoice", "click", () => {
-    audio.init(); audio.setVolume("voice", cfg.volVoice); voice.voiceURI = cfg.deviceVoice; voice.lang = cfg.lang;
+    audio.init(); setVolumes(); voice.voiceURI = cfg.deviceVoice; voice.lang = cfg.lang;
     if (cfg.voiceMode === "off") return;
     if (cfg.voiceMode === "browser") { voice.source = "browser"; voice.speak(L.sample); return; }
     voice.source = voice.available; voice.preview("settle");
@@ -356,7 +497,7 @@ function bindSettings() {
 }
 
 // ── wiring ──────────────────────────────────────────────────
-document.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => { syncSettings(); $(b.dataset.open).showModal(); }));
+document.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => { syncSettings(); renderSound(); $(b.dataset.open).showModal(); }));
 document.querySelectorAll(".lang button").forEach((b) => b.addEventListener("click", () => { cfg.lang = b.dataset.lang; save(); applyLang(); }));
 $("beginBtn").onclick = () => { $("safeOk").checked = store.get("safeAck", false); $("safeGo").disabled = !$("safeOk").checked; $("safety").showModal(); };
 $("safeOk").onchange = (e) => ($("safeGo").disabled = !e.target.checked);
@@ -380,7 +521,7 @@ document.querySelectorAll("#feel button").forEach((b) => (b.onclick = () => {
   const hist = store.get("history", []); if (hist.length) { hist[hist.length - 1].feel = +b.dataset.v; store.set("history", hist); }
 }));
 document.addEventListener("keydown", (e) => {
-  if (!$("practice").classList.contains("active") || document.querySelector("dialog[open]")) return;
+  if (!$("practice").classList.contains("active") || document.querySelector("dialog[open]") || e.target === $("scrub")) return;
   if (e.code === "Space") { e.preventDefault(); $("playBtn").click(); }
   else if (e.key === "ArrowRight") $("nextBtn").click();
   else if (e.key === "ArrowLeft") $("prevBtn").click();
@@ -388,6 +529,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 bindSettings();
+bindSound();
 applyLang();
 voice.detect().then(syncSettings);
 

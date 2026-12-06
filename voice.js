@@ -83,6 +83,30 @@ export class VoiceManager {
     return (this.source = this.available);
   }
 
+  /** Load the "So" / "Hum" clip ladders (exact lengths, see scripts). */
+  async loadMantra() {
+    if (this.mantra || !this.audio.ok) return this.mantra;
+    try {
+      const m = await fetch("/voice/sohum/manifest.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json());
+      const out = { so: [], hum: [] };
+      await Promise.all(["so", "hum"].flatMap((k) => m.clips[k].map(async ([d, f]) => {
+        const b = await fetch(`/voice/sohum/${f}?v=${m.version || 1}`).then((r) => r.arrayBuffer());
+        out[k].push([d, await this.audio.ctx.decodeAudioData(b)]);
+      })));
+      out.so.sort((a, b) => a[0] - b[0]); out.hum.sort((a, b) => a[0] - b[0]);
+      return (this.mantra = out);
+    } catch (e) { return null; }
+  }
+
+  /** Longest clip that still ends before the breath phase does. */
+  pickMantra(kind, phaseDur) {
+    const list = this.mantra && this.mantra[kind];
+    if (!list) return null;
+    let best = null;
+    for (const c of list) if (c[0] <= phaseDur * 0.9) best = c;
+    return best;
+  }
+
   duration(id) {
     const b = this.buffers.get(this.key(id));
     return b ? b.duration : undefined;
@@ -101,7 +125,11 @@ export class VoiceManager {
     // Browser speech: fire on a timer; restart from the top if resumed mid-prompt.
     if (!("speechSynthesis" in window)) return;
     const delay = Math.max(0, (when - this.audio.now()) * 1000);
-    const tm = setTimeout(() => { this.timers.delete(tm); this.speak(prompt(this.lang, id)); }, delay);
+    const tm = setTimeout(() => {
+      this.timers.delete(tm); this.speak(prompt(this.lang, id));
+      const words = prompt(this.lang, id).split(/\s+/).length;
+      this.audio.duck(this.audio.now(), words / 2.2 + 0.5);
+    }, delay);
     this.timers.add(tm);
   }
 
@@ -136,6 +164,7 @@ export class VoiceManager {
     for (const n of this.playing) { try { n.stop(); } catch (e) {} }
     this.playing.clear();
     try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch (e) {}
+    this.audio.unduck && this.audio.ok && this.audio.unduck();
   }
 
   /** Speak once, outside a session (voice test). */

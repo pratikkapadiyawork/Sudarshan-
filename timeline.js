@@ -116,11 +116,13 @@ export function buildTimeline(p, opt = {}) {
     for (let i = 1; i <= p.ujjayiBreaths; i++) {
       const base = { kind: "breath", label: "Ujjayi", sub: L.sub.ujStage(s, hands[s - 1]),
         i, n: p.ujjayiBreaths, round: s, rounds: 3, bpm: p.ujjayiBpm, style: "ujjayi" };
-      if (opt.voiceCounts) say("cue_in");
+      // Spoken counts: "first" guides the first two breaths of each stage, like a teacher would.
+      const count = opt.voiceCounts === true || opt.voiceCounts === "all" || (opt.voiceCounts === "first" && i <= 2);
+      if (count) say("cue_in");
       push({ ...base, phase: "in", dur: uin });
-      if (opt.voiceCounts) say("cue_hold");
+      if (count) say("cue_hold");
       push({ ...base, phase: "hold", dur: uhi });
-      if (opt.voiceCounts) say("cue_out");
+      if (count) say("cue_out");
       push({ ...base, phase: "out", dur: uout });
       push({ ...base, phase: "holdOut", dur: uho });
     }

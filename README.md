@@ -40,6 +40,12 @@ Voice prompts are in `prompts.js` (original wording, Hindi and English). Interfa
 
 When natural audio is loaded, the gaps for each instruction are sized to the real clip length.
 
+## Sound
+
+- **Soundscapes** — Jungle, Forest river, Ocean, Rain, Night and Tanpura, mixed from real nature recordings (CC0 / CC BY / public domain, see `CREDITS.md`) made into seamless loops. Background sound can be switched on and off at any time, and dips automatically while the guide speaks.
+- **So Hum** — during Kriya, "So" is chanted on every in-breath and "Hum" on every out-breath. Clips come in 11 exact lengths (0.30–1.48 s); for each breath the app picks the longest one that ends before the breath turns, so the chant stays locked to the rhythm at any pace. It can be switched off.
+- **Touch timeline** — drag along the stage-coloured timeline to jump anywhere; ±15 s buttons and arrow keys for fine moves.
+
 ## Develop
 
 No build step. Serve the folder (e.g. `npx serve .` or `python3 -m http.server`) and open it. Tests: `npm test` (timeline accuracy: breath counts, rates, contiguity, prompt spacing).

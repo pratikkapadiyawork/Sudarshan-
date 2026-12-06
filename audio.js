@@ -6,7 +6,9 @@ export class AudioEngine {
     this.ctx = null;
     this.scheduled = new Set();
     this.amb = null;
-    this.vol = { voice: 0.9, cues: 0.7, ambience: 0.35 };
+    this.vol = { voice: 0.9, cues: 0.7, ambience: 0.35, mantra: 0.8 };
+    this.loops = new Map();   // name -> AudioBuffer
+    this.scene = null;
   }
 
   get ok() { return !!this.ctx; }
@@ -23,9 +25,12 @@ export class AudioEngine {
     this.master = ctx.createGain(); this.master.gain.value = 0.9;
     comp.connect(this.master).connect(ctx.destination);
     this.bus = {};
-    for (const k of ["voice", "cues", "ambience"]) {
-      const g = ctx.createGain(); g.gain.value = this.vol[k]; g.connect(comp); this.bus[k] = g;
+    this.duckNode = ctx.createGain(); this.duckNode.connect(comp);
+    for (const k of ["voice", "cues", "ambience", "mantra"]) {
+      const g = ctx.createGain(); g.gain.value = this.vol[k] ?? 0.8;
+      g.connect(k === "ambience" ? this.duckNode : comp); this.bus[k] = g;
     }
+    this.ambOn = true;
     this.white = this._noise(2, "white");
     this.pink = this._noise(6, "pink");
     this.brown = this._noise(6, "brown");
@@ -70,7 +75,7 @@ export class AudioEngine {
   }
 
   // ── Breath sound: filtered noise that rises on the in-breath and falls on the out-breath
-  breath(phase, when, dur, style) {
+  breath(phase, when, dur, style, quiet = false) {
     if (!this.ctx) return;
     const ctx = this.ctx;
     const fast = style === "bhastrika" || style === "kriya-fast" || style === "kriya-medium";
@@ -102,7 +107,7 @@ export class AudioEngine {
     this._track(src, end + 0.05);
 
     // A soft pitched pip marks the phase change so the rhythm is clear at speed.
-    if (style && style.startsWith("kriya")) this.pip(phase === "in" ? 660 : 440, when, 0.12, 0.10);
+    if (style && style.startsWith("kriya") && !quiet) this.pip(phase === "in" ? 660 : 440, when, 0.12, 0.10);
     if (style === "bhastrika") this.pip(phase === "in" ? 520 : 260, when, 0.08, 0.09);
   }
 
@@ -162,45 +167,88 @@ export class AudioEngine {
     if (!this.ctx || !buffer) return null;
     const s = this.ctx.createBufferSource(); s.buffer = buffer;
     s.connect(this.bus.voice);
-    s.start(Math.max(when, this.ctx.currentTime), Math.max(0, offset));
+    const t0 = Math.max(when, this.ctx.currentTime);
+    s.start(t0, Math.max(0, offset));
+    this.duck(t0, buffer.duration - offset);
     return this._track(s);
   }
 
-  // ── Ambience
-  startAmbience(kind) {
-    this.stopAmbience();
-    if (!this.ctx || kind === "none") return;
-    const ctx = this.ctx, now = ctx.currentTime;
-    const g = ctx.createGain(); g.gain.value = 0.0001; g.connect(this.bus.ambience);
-    const nodes = [g];
-    if (kind === "drone") {
-      // soft tanpura-like drone: Sa (C#3) and Pa with slow shimmer
-      [[138.6, 0.12], [207.7, 0.07], [277.2, 0.05], [69.3, 0.08]].forEach(([f, a], i) => {
-        const o = ctx.createOscillator(), og = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain();
-        o.type = i === 3 ? "sine" : "triangle"; o.frequency.value = f; og.gain.value = a;
-        lfo.frequency.value = 0.07 + i * 0.03; lg.gain.value = a * 0.5;
-        lfo.connect(lg).connect(og.gain);
-        o.connect(og).connect(g); o.start(); lfo.start(); nodes.push(o, lfo);
-      });
-    } else {
-      const src = ctx.createBufferSource(); src.buffer = kind === "ocean" ? this.brown : this.pink; src.loop = true;
-      const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = kind === "ocean" ? 500 : 900;
-      const lfo = ctx.createOscillator(), lg = ctx.createGain(), lg2 = ctx.createGain();
-      lfo.frequency.value = kind === "ocean" ? 0.09 : 0.17;
-      lg.gain.value = kind === "ocean" ? 260 : 300; lg2.gain.value = 0.25;
-      const swell = ctx.createGain(); swell.gain.value = 0.75;
-      lfo.connect(lg).connect(f.frequency); lfo.connect(lg2).connect(swell.gain);
-      src.connect(f).connect(swell).connect(g); src.start(); lfo.start(); nodes.push(src, lfo);
-    }
-    g.gain.exponentialRampToValueAtTime(kind === "ocean" ? 0.5 : 0.35, now + 2.5);
-    this.amb = { g, nodes, kind };
+  /** Lower the background gently while the guide speaks. */
+  duck(t0, dur) {
+    if (!this.duckNode || dur <= 0) return;
+    const g = this.duckNode.gain, end = t0 + dur;
+    this._duckUntil = Math.max(this._duckUntil || 0, end);
+    g.cancelScheduledValues(t0);
+    g.setTargetAtTime(0.45, t0, 0.25);
+    g.setTargetAtTime(1, this._duckUntil + 0.2, 0.6);
+  }
+  unduck() {
+    if (!this.duckNode) return;
+    const t = this.ctx.currentTime; this._duckUntil = 0;
+    this.duckNode.gain.cancelScheduledValues(t); this.duckNode.gain.setTargetAtTime(1, t, 0.3);
   }
 
-  stopAmbience() {
-    if (!this.amb) return;
-    const { g, nodes } = this.amb, t = this.ctx.currentTime;
-    g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0.0001, t, 0.4);
-    setTimeout(() => nodes.forEach((n) => { try { n.stop && n.stop(); n.disconnect(); } catch (e) {} }), 1800);
-    this.amb = null;
+  /** "So" / "Hum" mantra clip that fits exactly inside one breath phase. */
+  playMantra(buffer, when, maxDur) {
+    if (!this.ctx || !buffer) return;
+    const s = this.ctx.createBufferSource(); s.buffer = buffer;
+    s.connect(this.bus.mantra);
+    s.start(when, 0, Math.min(buffer.duration, maxDur));
+    this._track(s);
+  }
+
+  // ── Soundscapes: real nature recordings as seamless loops, plus a synth drone
+  async loadLoop(name) {
+    if (this.loops.has(name)) return this.loops.get(name);
+    const p = fetch(`/sounds/${name}.mp3`).then((r) => r.arrayBuffer()).then((b) => this.ctx.decodeAudioData(b));
+    this.loops.set(name, p);
+    try { const buf = await p; this.loops.set(name, buf); return buf; }
+    catch (e) { this.loops.delete(name); return null; }
+  }
+
+  /** layers: {birds: 0.8, stream: 0.3, ...}; drone: bool */
+  async startScene(key, layers, drone) {
+    if (!this.ctx) return;
+    const id = (this._sceneId = (this._sceneId || 0) + 1);
+    this.stopAmbience(1.2);
+    if (!this.ambOn) return;
+    const ctx = this.ctx;
+    const g = ctx.createGain(); g.gain.value = 0.0001; g.connect(this.bus.ambience);
+    const nodes = [];
+    const scene = (this.scene = { key, g, nodes });
+    if (drone) this._drone(g, nodes);
+    const names = Object.keys(layers || {});
+    const bufs = await Promise.all(names.map((n) => this.loadLoop(n)));
+    if (id !== this._sceneId) return;           // a newer scene took over while loading
+    names.forEach((n, i) => {
+      const buf = bufs[i]; if (!buf) return;
+      const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+      const lg = ctx.createGain(); lg.gain.value = layers[n];
+      src.connect(lg).connect(g);
+      src.start(ctx.currentTime + 0.05, Math.random() * buf.duration);  // random start so layers don't phase
+      nodes.push(src);
+    });
+    g.gain.setValueAtTime(0.0001, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(1, ctx.currentTime + 3);
+  }
+
+  _drone(out, nodes) {
+    const ctx = this.ctx;
+    const dg = ctx.createGain(); dg.gain.value = 0.55; dg.connect(out);
+    [[138.6, 0.12], [207.7, 0.07], [277.2, 0.05], [69.3, 0.08]].forEach(([f, a], i) => {
+      const o = ctx.createOscillator(), og = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain();
+      o.type = i === 3 ? "sine" : "triangle"; o.frequency.value = f; og.gain.value = a;
+      lfo.frequency.value = 0.07 + i * 0.03; lg.gain.value = a * 0.5;
+      lfo.connect(lg).connect(og.gain);
+      o.connect(og).connect(dg); o.start(); lfo.start(); nodes.push(o, lfo);
+    });
+  }
+
+  stopAmbience(fade = 0.6) {
+    if (!this.scene || !this.ctx) return;
+    const { g, nodes } = this.scene, t = this.ctx.currentTime;
+    g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0.0001, t, fade / 3);
+    setTimeout(() => nodes.forEach((n) => { try { n.stop(); n.disconnect(); } catch (e) {} }), fade * 1000 + 600);
+    this.scene = null;
   }
 }

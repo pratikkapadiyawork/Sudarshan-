@@ -218,3 +218,57 @@ html[lang="hi"] .veil h3{font-family:var(--deva)}
   .stars{animation:none} .sun-track,.breathword{transition:none}
   .sun{transform:scale(calc(1 + (var(--breath) - 1) * .4))}
 }
+
+/* ───────── sound line on home ───────── */
+.soundline{margin-top:14px;color:var(--ink-2);font-size:14px;display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px}
+.soundline::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--gold);box-shadow:0 0 8px var(--gold)}
+.soundline.off::before{background:var(--ink-3);box-shadow:none}
+.soundline:hover{color:var(--ink);background:rgba(255,255,255,.05)}
+
+/* ───────── touch timeline ───────── */
+.scrubber{width:100%;max-width:440px}
+.scrub{position:relative;height:36px;touch-action:none;cursor:pointer;display:flex;align-items:center}
+.scrub:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:10px}
+.scrub-track{position:relative;flex:1;height:4px;display:flex;gap:3px}
+.scrub-track .seg{position:relative;height:100%;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden}
+.scrub-track .seg i{position:absolute;inset:0;transform-origin:left;transform:scaleX(0);background:var(--c)}
+.scrub-thumb{position:absolute;top:50%;left:0;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;
+  background:radial-gradient(circle at 40% 35%,#fff6e4,var(--gold) 60%,var(--saffron));box-shadow:0 0 14px rgba(255,200,120,.7);
+  transition:transform .15s;pointer-events:none}
+.scrub.dragging .scrub-thumb{transform:scale(1.35)}
+.scrub-tip{position:absolute;bottom:34px;transform:translateX(-50%);white-space:nowrap;padding:6px 11px;border-radius:10px;font-size:13px;
+  background:rgba(22,18,48,.9);backdrop-filter:blur(10px);border:1px solid rgba(255,217,154,.3);pointer-events:none}
+.scrub-tip b{color:var(--gold);font-weight:500;margin-right:6px}
+.scrub-times{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--ink-3);margin-top:2px}
+.scrub-times b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.scrub-times span{font-variant-numeric:tabular-nums}
+.skip{display:inline-flex;align-items:center;gap:3px;color:var(--ink-2);font-size:12.5px;padding:6px 8px;border-radius:10px}
+.skip:hover{color:var(--ink);background:rgba(255,255,255,.06)}
+.skip svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+
+.pills{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.pill{font-size:12.5px;padding:7px 13px;border-radius:999px;color:var(--ink-2);background:rgba(20,16,44,.28);
+  border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(8px);display:inline-flex;align-items:center;gap:7px}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ink-3)}
+.pill[aria-pressed="true"]{color:var(--ink);border-color:rgba(255,217,154,.35)}
+.pill[aria-pressed="true"]::before{background:var(--gold);box-shadow:0 0 8px var(--gold)}
+
+/* ───────── sound sheet ───────── */
+.switchrow{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:10px 0;font-size:15px;cursor:pointer}
+.switchrow span{line-height:1.5}
+.switchrow input{position:absolute;opacity:0;pointer-events:none}
+.switchrow i{flex:none;width:46px;height:28px;border-radius:999px;background:rgba(255,255,255,.14);position:relative;transition:background .25s}
+.switchrow i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .25s;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.switchrow input:checked + i{background:var(--saffron)}
+.switchrow input:checked + i::after{transform:translateX(18px)}
+.switchrow input:focus-visible + i{outline:2px solid var(--gold);outline-offset:3px}
+.scenes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 6px}
+.scenes button{text-align:left;padding:12px 12px 11px;border-radius:16px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);transition:.25s}
+.scenes button b{display:block;font-family:var(--display);font-weight:400;font-size:17px}
+html[lang="hi"] .scenes button b{font-family:var(--deva)}
+.scenes button span{display:block;font-size:11.5px;color:var(--ink-3);margin-top:3px;line-height:1.35}
+.scenes button[aria-checked="true"]{border-color:rgba(255,217,154,.55);background:rgba(255,217,154,.1)}
+.scenes.disabled{opacity:.4;pointer-events:none}
+@media (max-width:380px){.scenes{grid-template-columns:repeat(2,1fr)}}
+.chrome .meta{transition:opacity .2s}
+.chrome.dragging .meta{opacity:0}

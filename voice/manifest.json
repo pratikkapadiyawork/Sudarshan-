@@ -2,8 +2,7 @@
  "engine": "kokoro-v1.0 (Apache-2.0), blended voice",
  "langs": {
   "hi": {
-   "voice": "hm_omega:0.65+hm_psi:0.35",
-   "speed": 0.82,
+   "voice": "piper hi_IN-rohan-medium (IIT Madras Indic TTS data), pitched -5%, warmed, soft room",
    "files": {
     "welcome": "welcome.mp3",
     "settle": "settle.mp3",
@@ -74,5 +73,5 @@
    }
   }
  },
- "version": "2026-12-07a"
+ "version": "2026-12-07b"
 }
