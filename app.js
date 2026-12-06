@@ -2,6 +2,7 @@ import { PRESETS, buildTimeline, stepAt, fmt } from "./timeline.js";
 import { AudioEngine } from "./audio.js";
 import { VoiceManager, PROMPT_IDS } from "./voice.js";
 import { STR } from "./i18n.js";
+import { startScene } from "./scene.js";
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -234,7 +235,15 @@ function setPlayIcon() {
 }
 
 // Controls fade while you practise; any touch, key or mouse move brings them back.
-let idleT = null;
+// A tap on hidden controls only reveals them, so nothing gets pressed by accident.
+let idleT = null, swallowClick = false;
+document.addEventListener("pointerdown", () => {
+  if (document.body.classList.contains("immersed")) { swallowClick = true; setTimeout(() => (swallowClick = false), 500); }
+}, true);
+document.addEventListener("click", (e) => {
+  if (swallowClick && e.target.closest(".chrome")) { e.preventDefault(); e.stopPropagation(); }
+  swallowClick = false;
+}, true);
 function nudge() {
   document.body.classList.remove("immersed");
   clearTimeout(idleT);
@@ -346,14 +355,18 @@ async function wake(on) {
     if (!on && lock) { lock.release(); lock = null; }
   } catch (e) {}
 }
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && P.running) wake(true); });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  if (audio.ctx && audio.ctx.state !== "running") audio.ctx.resume();
+  if (P.running) wake(true);
+});
 
 // ── screens & flow ──────────────────────────────────────────
 function show(id) {
   document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === id));
   if (id !== "practice") {
     document.body.dataset.stage = id;
-    root.style.setProperty("--rise", id === "done" ? "0.8" : "0");
+    root.style.setProperty("--rise", id === "done" ? (innerHeight < 720 ? "0.3" : "0.5") : "0");
     root.style.setProperty("--breath", "0.9");
   }
   document.body.classList.remove("immersed");
@@ -501,6 +514,11 @@ document.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("clic
 document.querySelectorAll(".lang button").forEach((b) => b.addEventListener("click", () => { cfg.lang = b.dataset.lang; save(); applyLang(); }));
 $("beginBtn").onclick = () => { $("safeOk").checked = store.get("safeAck", false); $("safeGo").disabled = !$("safeOk").checked; $("safety").showModal(); };
 $("safeOk").onchange = (e) => ($("safeGo").disabled = !e.target.checked);
+$("safeGo").addEventListener("click", () => {
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+  audio.init();
+  try { if ("speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
+});
 $("safety").addEventListener("close", () => { if ($("safety").returnValue === "ok") { store.set("safeAck", true); begin(); } });
 $("playBtn").onclick = () => (P.running ? pausePlayback() : startPlayback());
 $("prevBtn").onclick = () => {
@@ -532,6 +550,24 @@ bindSettings();
 bindSound();
 applyLang();
 voice.detect().then(syncSettings);
+
+// ── 3D scene ────────────────────────────────────────────────
+// The shader reads the sun's live position and size from the CSS sun element,
+// so the phase word, the mandala and the rendered sun always line up.
+try {
+  const sunEl = $("orb"), upper = document.querySelector(".upper");
+  const ok = startScene($("scene"), () => {
+    const r = sunEl.getBoundingClientRect(), u = upper.getBoundingClientRect();
+    const cs = getComputedStyle(root);
+    return {
+      stage: document.body.dataset.stage,
+      glow: parseFloat(cs.getPropertyValue("--glow")) || 0.5,
+      rise: parseFloat(cs.getPropertyValue("--rise")) || 0,
+      sunX: r.left + r.width / 2, sunY: r.top + r.height / 2, sunR: r.width / 2, horizon: u.bottom,
+    };
+  });
+  if (ok) document.body.classList.add("gl");
+} catch (e) { /* CSS sky stays */ }
 
 // Small hook for automated checks and power users, e.g. sudarshan.seek(600).
 window.sudarshan = { seek: (s) => tl && seek(s), get position() { return P.clock(); }, get timeline() { return tl; } };

@@ -17,11 +17,16 @@
 
 <!-- The sky: shared by every screen -->
 <div class="sky" aria-hidden="true">
+  <canvas id="scene"></canvas>
   <div class="upper">
     <div class="stars"></div>
     <div class="sun-track" id="sunTrack">
       <div class="sun-glow" id="halo"></div>
       <div class="sun" id="orb"></div>
+      <svg class="mandala" viewBox="-100 -100 200 200" aria-hidden="true">
+        <g class="m-rot"><circle r="69" class="m-thin"/><path class="m-petals" d="M-11.38 -70.08 Q-13.10 -85.00 0.00 -96.00 Q13.10 -85.00 11.38 -70.08 M16.30 -69.10 Q20.42 -83.54 36.74 -88.69 Q44.63 -73.51 37.33 -60.39 M41.51 -57.60 Q50.84 -69.37 67.88 -67.88 Q69.37 -50.84 57.60 -41.51 M60.39 -37.33 Q73.51 -44.63 88.69 -36.74 Q83.54 -20.42 69.10 -16.30 M70.08 -11.38 Q85.00 -13.10 96.00 0.00 Q85.00 13.10 70.08 11.38 M69.10 16.30 Q83.54 20.42 88.69 36.74 Q73.51 44.63 60.39 37.33 M57.60 41.51 Q69.37 50.84 67.88 67.88 Q50.84 69.37 41.51 57.60 M37.33 60.39 Q44.63 73.51 36.74 88.69 Q20.42 83.54 16.30 69.10 M11.38 70.08 Q13.10 85.00 0.00 96.00 Q-13.10 85.00 -11.38 70.08 M-16.30 69.10 Q-20.42 83.54 -36.74 88.69 Q-44.63 73.51 -37.33 60.39 M-41.51 57.60 Q-50.84 69.37 -67.88 67.88 Q-69.37 50.84 -57.60 41.51 M-60.39 37.33 Q-73.51 44.63 -88.69 36.74 Q-83.54 20.42 -69.10 16.30 M-70.08 11.38 Q-85.00 13.10 -96.00 0.00 Q-85.00 -13.10 -70.08 -11.38 M-69.10 -16.30 Q-83.54 -20.42 -88.69 -36.74 Q-73.51 -44.63 -60.39 -37.33 M-57.60 -41.51 Q-69.37 -50.84 -67.88 -67.88 Q-50.84 -69.37 -41.51 -57.60 M-37.33 -60.39 Q-44.63 -73.51 -36.74 -88.69 Q-20.42 -83.54 -16.30 -69.10"/>
+        <path class="m-thin" d="M13.85 -69.64 L15.61 -78.46 M39.45 -59.03 L44.45 -66.52 M59.03 -39.45 L66.52 -44.45 M69.64 -13.85 L78.46 -15.61 M69.64 13.85 L78.46 15.61 M59.03 39.45 L66.52 44.45 M39.45 59.03 L44.45 66.52 M13.85 69.64 L15.61 78.46 M-13.85 69.64 L-15.61 78.46 M-39.45 59.03 L-44.45 66.52 M-59.03 39.45 L-66.52 44.45 M-69.64 13.85 L-78.46 15.61 M-69.64 -13.85 L-78.46 -15.61 M-59.03 -39.45 L-66.52 -44.45 M-39.45 -59.03 L-44.45 -66.52 M-13.85 -69.64 L-15.61 -78.46"/><g class="m-dots"><circle cx="78.00" cy="0.00" r=".7"/><circle cx="77.33" cy="10.18" r=".7"/><circle cx="75.34" cy="20.19" r=".7"/><circle cx="72.06" cy="29.85" r=".7"/><circle cx="67.55" cy="39.00" r=".7"/><circle cx="61.88" cy="47.48" r=".7"/><circle cx="55.15" cy="55.15" r=".7"/><circle cx="47.48" cy="61.88" r=".7"/><circle cx="39.00" cy="67.55" r=".7"/><circle cx="29.85" cy="72.06" r=".7"/><circle cx="20.19" cy="75.34" r=".7"/><circle cx="10.18" cy="77.33" r=".7"/><circle cx="0.00" cy="78.00" r=".7"/><circle cx="-10.18" cy="77.33" r=".7"/><circle cx="-20.19" cy="75.34" r=".7"/><circle cx="-29.85" cy="72.06" r=".7"/><circle cx="-39.00" cy="67.55" r=".7"/><circle cx="-47.48" cy="61.88" r=".7"/><circle cx="-55.15" cy="55.15" r=".7"/><circle cx="-61.88" cy="47.48" r=".7"/><circle cx="-67.55" cy="39.00" r=".7"/><circle cx="-72.06" cy="29.85" r=".7"/><circle cx="-75.34" cy="20.19" r=".7"/><circle cx="-77.33" cy="10.18" r=".7"/><circle cx="-78.00" cy="0.00" r=".7"/><circle cx="-77.33" cy="-10.18" r=".7"/><circle cx="-75.34" cy="-20.19" r=".7"/><circle cx="-72.06" cy="-29.85" r=".7"/><circle cx="-67.55" cy="-39.00" r=".7"/><circle cx="-61.88" cy="-47.48" r=".7"/><circle cx="-55.15" cy="-55.15" r=".7"/><circle cx="-47.48" cy="-61.88" r=".7"/><circle cx="-39.00" cy="-67.55" r=".7"/><circle cx="-29.85" cy="-72.06" r=".7"/><circle cx="-20.19" cy="-75.34" r=".7"/><circle cx="-10.18" cy="-77.33" r=".7"/><circle cx="-0.00" cy="-78.00" r=".7"/><circle cx="10.18" cy="-77.33" r=".7"/><circle cx="20.19" cy="-75.34" r=".7"/><circle cx="29.85" cy="-72.06" r=".7"/><circle cx="39.00" cy="-67.55" r=".7"/><circle cx="47.48" cy="-61.88" r=".7"/><circle cx="55.15" cy="-55.15" r=".7"/><circle cx="61.88" cy="-47.48" r=".7"/><circle cx="67.55" cy="-39.00" r=".7"/><circle cx="72.06" cy="-29.85" r=".7"/><circle cx="75.34" cy="-20.19" r=".7"/><circle cx="77.33" cy="-10.18" r=".7"/></g><circle r="99" class="m-hair"/></g>
+      </svg>
     </div>
   </div>
   <div class="sea"><div class="reflection" id="reflection"></div></div>
@@ -32,6 +37,15 @@
 <main id="home" class="screen active">
   <div class="lang" role="group" aria-label="Language"><button data-lang="hi" aria-pressed="true">हिन्दी</button><button data-lang="en" aria-pressed="false">English</button></div>
   <header class="title">
+    <svg class="lotus" viewBox="0 0 64 64" aria-hidden="true">
+      <defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1d2"/><stop offset=".55" stop-color="#ffd99a"/><stop offset="1" stop-color="#f4a443"/></linearGradient></defs>
+      <g fill="url(#lg)" stroke="#ffe7bd" stroke-width=".6" stroke-linejoin="round">
+        <path d="M32 46C22 46 10 40 6 30C16 30 26 36 32 46Z" opacity=".55"/><path d="M32 46C42 46 54 40 58 30C48 30 38 36 32 46Z" opacity=".55"/>
+        <path d="M32 44C24 40 16 30 17 18C25 22 31 32 32 44Z" opacity=".8"/><path d="M32 44C40 40 48 30 47 18C39 22 33 32 32 44Z" opacity=".8"/>
+        <path d="M32 8C40 20 40 34 32 44C24 34 24 20 32 8Z"/>
+      </g>
+      <path d="M14 52Q32 57 50 52" fill="none" stroke="#ffd99a" stroke-width="1.2" stroke-linecap="round" opacity=".7"/>
+    </svg>
     <p class="deva" id="titleAlt">Sudarshan</p>
     <h1 id="titleMain">सुदर्शन</h1>
     <p class="lede" data-i="lede">A guided breath practice for the quiet hours. Sit, close your eyes and follow the sound.</p>
@@ -49,6 +63,7 @@
     <button data-open="about" data-i="about">About the practice</button>
   </nav>
   <p id="history" class="history"></p>
+  <a class="maker" href="https://kapadiya.tech" target="_blank" rel="noopener"><span data-i="madeBy">Made by</span> <b>Kapadiya &amp; Sons</b></a>
   <p class="fine" data-i="fine">Free for everyone. Inspired by Sudarshan Kriya as described in published research; not affiliated with the Art of Living Foundation. Best practised after learning from a certified teacher.</p>
 </main>
 
@@ -105,6 +120,15 @@
 <!-- ───────────── COMPLETE ───────────── -->
 <main id="done" class="screen">
   <header class="title">
+    <svg class="lotus" viewBox="0 0 64 64" aria-hidden="true">
+      <defs><linearGradient id="lg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1d2"/><stop offset=".55" stop-color="#ffd99a"/><stop offset="1" stop-color="#f4a443"/></linearGradient></defs>
+      <g fill="url(#lg2)" stroke="#ffe7bd" stroke-width=".6" stroke-linejoin="round">
+        <path d="M32 46C22 46 10 40 6 30C16 30 26 36 32 46Z" opacity=".55"/><path d="M32 46C42 46 54 40 58 30C48 30 38 36 32 46Z" opacity=".55"/>
+        <path d="M32 44C24 40 16 30 17 18C25 22 31 32 32 44Z" opacity=".8"/><path d="M32 44C40 40 48 30 47 18C39 22 33 32 32 44Z" opacity=".8"/>
+        <path d="M32 8C40 20 40 34 32 44C24 34 24 20 32 8Z"/>
+      </g>
+      <path d="M14 52Q32 57 50 52" fill="none" stroke="#ffd99a" stroke-width="1.2" stroke-linecap="round" opacity=".7"/>
+    </svg>
     <p class="deva" lang="sa">शान्ति</p>
     <h1 class="smaller" data-i="doneTitle">The practice is complete</h1>
     <p class="lede" id="doneSummary"></p>
@@ -116,6 +140,7 @@
     </div>
   </div>
   <button id="homeBtn" class="begin" data-i="ret">Return</button>
+  <a class="maker" href="https://kapadiya.tech" target="_blank" rel="noopener"><span data-i="madeBy">Made by</span> <b>Kapadiya &amp; Sons</b></a>
 </main>
 
 <!-- ───────────── SAFETY ───────────── -->
@@ -227,6 +252,8 @@
     <p class="soft small">Sources: Zope &amp; Zope, International Journal of Yoga, 2013; Brown &amp; Gerbarg, Journal of Alternative and Complementary Medicine, 2005; Frontiers in Psychology, 2024, 15:1327119.</p>
     <p class="soft small" id="credits">Hindi voice: Piper "rohan" model trained on IIT Madras Indic TTS data. English voice: Kokoro (Apache-2.0). Nature recordings via the Blanket project: birds by kvgarlic (CC0), stream by gluckose (CC0), wind by felix.blume (CC0), crickets by Lisa Redfern (public domain), waves by Luftrum (CC BY), rain by alex36917 (CC BY); edited by Porrumentzio.</p>
     <p class="soft small">This is an independent, free practice companion. It doesn't replace a certified teacher or medical care.</p>
+    <h3 data-i="makerH">Who made this</h3>
+    <p class="soft small"><span data-i="makerP">Designed and built by Kapadiya &amp; Sons, an independent AI film and tech studio in Surat, India.</span> <a href="https://kapadiya.tech" target="_blank" rel="noopener">kapadiya.tech</a></p>
     <h3>Keys</h3>
     <p class="soft small">Space pauses and resumes. The arrow keys move between stages. Esc ends the session.</p>
   </form>
