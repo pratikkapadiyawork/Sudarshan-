@@ -45,7 +45,9 @@ async def main():
         await pg.locator("#sound .switchrow").nth(1).tap()
         await pg.fill("#volAmb", "0.4"); check("background volume slider", await ev("JSON.parse(localStorage['sudarshan.cfg']).volAmb === 0.4"))
         await T("#sound .x"); await pg.wait_for_timeout(300); check("sound sheet closes", not await ev("document.getElementById('sound').open"))
-        check("home sound line updated", "समुद्र" in (await pg.text_content("#homeSound")))
+        check("home sound line updated", "समुद्र" in (await pg.text_content("#homeAmb")))
+        await T("#homeAmb"); check("home background switch", (await pg.get_attribute("#homeAmb","aria-pressed")) == "false"); await T("#homeAmb")
+        await T("#homeSohum"); check("home So-Hum switch (independent)", (await pg.get_attribute("#homeSohum","aria-pressed")) == "false" and (await pg.get_attribute("#homeAmb","aria-pressed")) == "true"); await T("#homeSohum")
 
         # settings + about
         await pg.locator("#home [data-open=settings]").tap(); await pg.wait_for_timeout(300)
@@ -99,7 +101,7 @@ async def main():
         check("timeline drag shows preview", tipShown); check("timeline drag seeks", 0.65 < frac < 0.85, f"{frac:.2f}")
         tap_x = box["x"] + box["width"] * 0.2; await pg.touchscreen.tap(tap_x, y); await pg.wait_for_timeout(600)
         frac = (await pos()) / await ev("sudarshan.timeline.total"); check("timeline tap seeks", 0.1 < frac < 0.3, f"{frac:.2f}")
-        await T("#ambPill"); check("background pill toggles", (await pg.get_attribute("#ambPill", "aria-pressed")) == "false")
+        await T("#ambPill"); check("background pill toggles (So-Hum stays on)", (await pg.get_attribute("#ambPill", "aria-pressed")) == "false" and (await pg.get_attribute("#sohumPill","aria-pressed")) == "true")
         await T("#ambPill"); check("background pill toggles back", (await pg.get_attribute("#ambPill", "aria-pressed")) == "true")
         await T("#sohumPill"); check("So-Hum pill toggles", (await pg.get_attribute("#sohumPill", "aria-pressed")) == "false"); await T("#sohumPill")
         await pg.locator("#practice [data-open=sound]").tap(); await pg.wait_for_timeout(300)

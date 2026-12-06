@@ -286,7 +286,8 @@ function showTip(t) {
   const el = $("scrub");
   el.addEventListener("pointerdown", (e) => {
     if (!tl) return;
-    el.setPointerCapture(e.pointerId); drag.on = true; el.classList.add("dragging"); $("chrome").classList.add("dragging");
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* some browsers refuse; drag still works inside the bar */ }
+    drag.on = true; el.classList.add("dragging"); $("chrome").classList.add("dragging");
     drag.pos = timeAtX(e.clientX); showTip(drag.pos); render();
   });
   el.addEventListener("pointermove", (e) => {
@@ -299,6 +300,7 @@ function showTip(t) {
     seek(drag.pos);
   };
   el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
+  window.addEventListener("pointerup", end);
   el.addEventListener("keydown", (e) => {
     if (!tl) return;
     const step = e.shiftKey ? 30 : 5;
@@ -328,11 +330,17 @@ function renderSound() {
   $("sndTitle").textContent = t.title; $("sndBg").textContent = t.bg; $("sndDrone").textContent = t.drone;
   $("sndBgVol").textContent = t.bgVol; $("sndSohum").textContent = t.sohum; $("sndSohumSub").textContent = t.sohumSub;
   $("sndMantraVol").textContent = t.mantraVol; $("sndVoiceH").textContent = L.ui.settings; $("sndVoiceVol").textContent = t.voiceVol; $("sndCueVol").textContent = t.cueVol;
-  const sceneName = L.scene[cfg.scene];
-  $("ambPill").textContent = t.pill(sceneName, cfg.ambOn); $("ambPill").setAttribute("aria-pressed", String(cfg.ambOn));
-  $("sohumPill").textContent = cfg.soHum ? t.sohumOn : t.sohumOff; $("sohumPill").setAttribute("aria-pressed", String(cfg.soHum));
-  $("homeSound").textContent = t.pill(sceneName, cfg.ambOn) + (cfg.soHum ? ", " + t.sohumOn : "");
-  $("homeSound").classList.toggle("off", !cfg.ambOn);
+  // two independent switches: background sound and the So-Hum chant
+  for (const id of ["ambPill", "homeAmb"]) {
+    $(id).setAttribute("aria-pressed", String(cfg.ambOn));
+    $(id).lastElementChild.textContent = `${L.scene[cfg.scene]} · ${cfg.ambOn ? t.on : t.off}`;
+    $(id).setAttribute("aria-label", `${t.bg}: ${L.scene[cfg.scene]}`);
+  }
+  for (const id of ["sohumPill", "homeSohum"]) {
+    $(id).setAttribute("aria-pressed", String(cfg.soHum));
+    $(id).lastElementChild.textContent = `${t.sohumShort} · ${cfg.soHum ? t.on : t.off}`;
+    $(id).setAttribute("aria-label", t.sohum);
+  }
 }
 let previewing = false;
 function bindSound() {
@@ -341,8 +349,10 @@ function bindSound() {
   $("soHum").onchange = (e) => { cfg.soHum = e.target.checked; save(); renderSound(); if (cfg.soHum) { audio.init(); voice.loadMantra(); } };
   for (const [id, bus] of [["volAmb", "ambience"], ["volMantra", "mantra"], ["volVoice", "voice"], ["volCues", "cues"]])
     $(id).addEventListener("input", (e) => { cfg[id] = +e.target.value; audio.setVolume(bus, cfg[id]); save(); });
-  $("ambPill").onclick = () => { cfg.ambOn = !cfg.ambOn; save(); renderSound(); playScene(); };
-  $("sohumPill").onclick = () => { cfg.soHum = !cfg.soHum; save(); renderSound(); if (cfg.soHum) voice.loadMantra(); };
+  const toggleAmb = () => { cfg.ambOn = !cfg.ambOn; save(); renderSound(); if (P.running) playScene(); };
+  const toggleSohum = () => { cfg.soHum = !cfg.soHum; save(); renderSound(); if (cfg.soHum) { audio.init(); voice.loadMantra(); } };
+  $("ambPill").onclick = toggleAmb; $("homeAmb").onclick = toggleAmb;
+  $("sohumPill").onclick = toggleSohum; $("homeSohum").onclick = toggleSohum;
   // stop a home-screen preview when the sheet closes
   $("sound").addEventListener("close", () => { if (previewing && !P.running) audio.stopAmbience(); previewing = false; });
 }

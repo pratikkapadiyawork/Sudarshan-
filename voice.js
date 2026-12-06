@@ -84,8 +84,11 @@ export class VoiceManager {
   }
 
   /** Load the "So" / "Hum" clip ladders (exact lengths, see scripts). */
-  async loadMantra() {
-    if (this.mantra || !this.audio.ok) return this.mantra;
+  loadMantra() {
+    if (this.mantra || !this.audio.ok) return Promise.resolve(this.mantra);
+    return (this._mantraP = this._mantraP || this._loadMantra());
+  }
+  async _loadMantra() {
     try {
       const m = await fetch("/voice/sohum/manifest.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json());
       const out = { so: [], hum: [] };
@@ -95,7 +98,7 @@ export class VoiceManager {
       })));
       out.so.sort((a, b) => a[0] - b[0]); out.hum.sort((a, b) => a[0] - b[0]);
       return (this.mantra = out);
-    } catch (e) { return null; }
+    } catch (e) { this._mantraP = null; return null; }
   }
 
   /** Longest clip that still ends before the breath phase does. */

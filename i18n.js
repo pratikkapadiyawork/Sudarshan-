@@ -7,7 +7,7 @@ export const STR = {
     snd: {
       title: "ध्वनि", bg: "पृष्ठभूमि ध्वनि", on: "चालू", off: "बंद", drone: "साथ में तानपुरा", bgVol: "पृष्ठभूमि की आवाज़",
       sohum: "क्रिया में \"सो-हम्\" जप", sohumSub: "साँस लेते समय \"सो\", छोड़ते समय \"हम्\", हर साँस की गति से मेल खाता हुआ",
-      mantraVol: "जप की आवाज़", voiceVol: "मार्गदर्शक की आवाज़", cueVol: "श्वास ध्वनि",
+      mantraVol: "जप की आवाज़", sohumShort: "सो-हम्", voiceVol: "मार्गदर्शक की आवाज़", cueVol: "श्वास ध्वनि",
       pill: (scene, on) => on ? `पृष्ठभूमि: ${scene}` : "पृष्ठभूमि: बंद", sohumOn: "सो-हम् चालू", sohumOff: "सो-हम् बंद",
     },
     counts: { first: "हर चरण की पहली दो साँसें", all: "हर साँस", off: "बंद" },
@@ -71,7 +71,7 @@ export const STR = {
     snd: {
       title: "Sound", bg: "Background sound", on: "On", off: "Off", drone: "Add tanpura drone", bgVol: "Background volume",
       sohum: "\"So Hum\" chant in Kriya", sohumSub: "\"So\" on the in-breath, \"Hum\" on the out-breath, matched to every breath's pace",
-      mantraVol: "Chant volume", voiceVol: "Guide voice", cueVol: "Breath sound",
+      mantraVol: "Chant volume", sohumShort: "So Hum", voiceVol: "Guide voice", cueVol: "Breath sound",
       pill: (scene, on) => on ? `Background: ${scene}` : "Background: off", sohumOn: "So Hum on", sohumOff: "So Hum off",
     },
     counts: { first: "First two breaths of each stage", all: "Every breath", off: "Off" },

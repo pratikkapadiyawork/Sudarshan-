@@ -321,3 +321,16 @@ body.immersed #practice::before{opacity:.35}
 #done::before,#home .choose-shade{content:"";position:fixed;left:0;right:0;bottom:0;height:40vh;z-index:-1;pointer-events:none;
   background:linear-gradient(to top,rgba(10,8,28,.6),transparent)}
 .title .lede,#done .feel-q p{text-shadow:0 1px 14px rgba(16,10,36,.75),0 0 2px rgba(16,10,36,.5)}
+
+/* ───────── separate on/off switches: background sound and So-Hum ───────── */
+.toggles,.pills{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.toggles{margin-top:16px}
+.tog{display:inline-flex;align-items:center;gap:9px;min-height:40px;padding:6px 14px 6px 8px;border-radius:999px;font-size:13.5px;
+  color:var(--ink-2);background:rgba(14,11,34,.45);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.tog .sw{flex:none;width:30px;height:18px;border-radius:999px;background:rgba(255,255,255,.16);position:relative;transition:background .25s}
+.tog .sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#e9e3f0;transition:transform .25s}
+.tog[aria-pressed="true"]{color:var(--ink);border-color:rgba(255,217,154,.38)}
+.tog[aria-pressed="true"] .sw{background:var(--saffron)}
+.tog[aria-pressed="true"] .sw::after{transform:translateX(12px);background:#fff}
+.tog.more{padding:6px 10px;min-width:44px;justify-content:center}
+.tog.more svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}

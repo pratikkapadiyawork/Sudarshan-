@@ -54,7 +54,11 @@
   <div class="choose" id="presets" role="radiogroup" aria-label="Length of practice"></div>
 
   <button id="beginBtn" class="begin" data-i="begin">Begin practice</button>
-  <button class="soundline" data-open="sound" id="homeSound"></button>
+  <div class="toggles" id="homeToggles">
+    <button class="tog" id="homeAmb" aria-pressed="true"><i class="sw"></i><span></span></button>
+    <button class="tog" id="homeSohum" aria-pressed="true"><i class="sw"></i><span></span></button>
+    <button class="tog more" data-open="sound" id="homeSound" aria-label="Sound options"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+  </div>
 
   <ol class="path" id="sequence" aria-label="The sequence"></ol>
 
@@ -98,8 +102,8 @@
       </div>
     </div>
     <div class="pills">
-      <button class="pill" id="ambPill" aria-pressed="true"></button>
-      <button class="pill" id="sohumPill" aria-pressed="true"></button>
+      <button class="tog" id="ambPill" aria-pressed="true"><i class="sw"></i><span></span></button>
+      <button class="tog" id="sohumPill" aria-pressed="true"><i class="sw"></i><span></span></button>
     </div>
     <div class="controls">
       <button id="endBtn" class="ctl" aria-label="End session" title="End (Esc)">
