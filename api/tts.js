@@ -7,7 +7,7 @@
 //   ELEVENLABS_API_KEY   required for natural voice
 //   ELEVENLABS_VOICE_ID  optional, defaults to a calm premade voice
 //   ELEVENLABS_MODEL     optional, defaults to eleven_multilingual_v2
-import { PROMPTS } from "../prompts.js";
+import { PROMPTS_BY_LANG } from "../prompts.js";
 
 export default async function handler(req, res) {
   const key = process.env.ELEVENLABS_API_KEY;
@@ -18,12 +18,14 @@ export default async function handler(req, res) {
     return res.status(200).json({ enabled: Boolean(key) });
   }
 
+  const lang = PROMPTS_BY_LANG[url.searchParams.get("lang")] ? url.searchParams.get("lang") : "hi";
+  const map = PROMPTS_BY_LANG[lang];
   const id = url.searchParams.get("id");
-  const text = id && Object.prototype.hasOwnProperty.call(PROMPTS, id) ? PROMPTS[id] : null;
+  const text = id && Object.prototype.hasOwnProperty.call(map, id) ? map[id] : null;
   if (!text) return res.status(404).json({ error: "unknown prompt" });
   if (!key) return res.status(503).json({ error: "ELEVENLABS_API_KEY not set" });
 
-  const voiceId = process.env.ELEVENLABS_VOICE_ID || "EXAVITQu4vr4xnSDxMaL";
+  const voiceId = process.env[`ELEVENLABS_VOICE_ID_${lang.toUpperCase()}`] || process.env.ELEVENLABS_VOICE_ID || "EXAVITQu4vr4xnSDxMaL";
   const model = process.env.ELEVENLABS_MODEL || "eleven_multilingual_v2";
 
   try {

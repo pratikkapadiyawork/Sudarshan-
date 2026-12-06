@@ -1,17 +1,11 @@
-import { PRESETS, STAGES, buildTimeline, stepAt, fmt } from "./timeline.js";
+import { PRESETS, buildTimeline, stepAt, fmt } from "./timeline.js";
 import { AudioEngine } from "./audio.js";
 import { VoiceManager, PROMPT_IDS } from "./voice.js";
+import { STR } from "./i18n.js";
 
 const $ = (id) => document.getElementById(id);
-const COLORS = { settle: "#9aa6c8", ujjayi: "#7fd4c1", bhastrika: "#f0b45a", om: "#b99cf0", kriya: "#e98a5f", rest: "#6f8fd8" };
-const STAGE_INFO = {
-  settle: "Sit upright, eyes closed",
-  ujjayi: "Victorious breath · 3 hand positions",
-  bhastrika: "Bellows breath · rounds of fast breaths",
-  om: "Three long chants",
-  kriya: "Cyclical breath · slow, medium, fast",
-  rest: "Lying down in stillness",
-};
+const root = document.documentElement;
+const DOT = { settle: "#b9a8e0", ujjayi: "#8fd3c8", bhastrika: "#f2a96a", om: "#d2a6ef", kriya: "#f4a443", rest: "#ffd99a" };
 
 // ── persisted settings ──────────────────────────────────────
 const store = {
@@ -19,26 +13,27 @@ const store = {
   set(k, v) { try { localStorage.setItem("sudarshan." + k, JSON.stringify(v)); } catch (e) {} },
 };
 const DEFAULTS = {
-  preset: "standard", voiceMode: "auto", deviceVoice: "", voiceCounts: false,
+  lang: "hi", preset: "standard", voiceMode: "auto", deviceVoice: "", voiceCounts: false,
   cueStyle: "breath", omDrone: true, ambience: "drone",
   volVoice: 0.9, volCues: 0.65, volAmb: 0.3, kriyaRounds: 3, restMin: 5, pace: {},
 };
 const cfg = Object.assign({}, DEFAULTS, store.get("cfg", {}));
 const save = () => store.set("cfg", cfg);
+let L = STR[cfg.lang] || STR.hi;
 
 function practiceParams() {
   const p = Object.assign({}, PRESETS[cfg.preset] || PRESETS.standard);
   p.kriyaRounds = +cfg.kriyaRounds; p.restMin = +cfg.restMin;
-  Object.assign(p, cfg.pace);
-  return p;
+  return Object.assign(p, cfg.pace);
 }
 
 // ── engines ─────────────────────────────────────────────────
 const audio = new AudioEngine();
 const voice = new VoiceManager(audio);
+voice.lang = cfg.lang;
 let tl = null;
 
-// Timer in a worker so scheduling isn't throttled in background tabs.
+// Scheduler tick from a worker, so it isn't throttled in background tabs.
 const ticker = new Worker(URL.createObjectURL(new Blob(
   ["let t=null;onmessage=e=>{clearInterval(t);if(e.data)t=setInterval(()=>postMessage(0),25)}"],
   { type: "text/javascript" })));
@@ -52,17 +47,15 @@ function startPlayback() {
   audio.init();
   P.anchor = audio.now() - P.pos + 0.06;
   P.schedIdx = stepAt(tl.steps, P.pos);
-  if (tl.steps[P.schedIdx].start < P.pos - 1e-6) P.schedIdx++; // current step's cue already passed
+  if (tl.steps[P.schedIdx].start < P.pos - 1e-6) P.schedIdx++;
   P.chimeIdx = tl.stages.findIndex((s) => s.start >= P.pos - 1e-6);
   if (P.chimeIdx < 0) P.chimeIdx = tl.stages.length;
-  // resume any prompt we paused in the middle of
   P.voiceIdx = tl.voices.findIndex((v) => v.t + (voice.duration(v.id) ?? 6) > P.pos);
   if (P.voiceIdx < 0) P.voiceIdx = tl.voices.length;
   P.running = true;
   ticker.postMessage(1);
   if (cfg.ambience !== "none" && !audio.amb) audio.startAmbience(cfg.ambience);
-  wake(true);
-  setPlayIcon();
+  wake(true); setPlayIcon(); nudge();
   schedule();
 }
 
@@ -71,7 +64,7 @@ function pausePlayback() {
   P.pos = P.clock(); P.running = false;
   ticker.postMessage(0);
   audio.stopScheduled(); voice.stop(); audio.stopAmbience();
-  wake(false); setPlayIcon();
+  wake(false); setPlayIcon(); nudge();
 }
 
 function seek(pos) {
@@ -106,10 +99,7 @@ ticker.onmessage = schedule;
 
 function cue(step, when) {
   const style = cfg.cueStyle;
-  if (step.kind === "chant" && step.phase === "chant") {
-    if (cfg.omDrone) audio.om(when, step.dur);
-    return;
-  }
+  if (step.kind === "chant" && step.phase === "chant") { if (cfg.omDrone) audio.om(when, step.dur); return; }
   if (step.kind === "chant" && step.phase === "in") { if (style !== "silent") audio.breath("in", when, step.dur, "ujjayi"); return; }
   if (step.kind !== "breath" || style === "silent") return;
   if (step.phase === "hold" || step.phase === "holdOut") {
@@ -123,7 +113,7 @@ function cue(step, when) {
 
 // ── rendering ───────────────────────────────────────────────
 const ease = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, x)));
-const SMALL = 0.7, BIG = 1.0;
+const SMALL = 0.78, BIG = 1.0;
 let lastStage = null;
 
 function buildTrack() {
@@ -132,7 +122,7 @@ function buildTrack() {
     const seg = document.createElement("div");
     seg.className = "seg"; seg.style.flex = String(s.end - s.start);
     seg.title = s.title;
-    seg.innerHTML = `<i style="background:${COLORS[s.key]}"></i>`;
+    seg.innerHTML = "<i></i>";
     seg.onclick = () => seek(s.start);
     track.appendChild(seg);
   });
@@ -141,45 +131,43 @@ function buildTrack() {
 function render() {
   if (!tl) return;
   const pos = Math.min(P.clock(), tl.total);
-  const idx = stepAt(tl.steps, pos);
-  const st = tl.steps[idx];
+  const st = tl.steps[stepAt(tl.steps, pos)];
   const x = st.dur ? (pos - st.start) / st.dur : 0;
   const stage = tl.stages.find((s) => pos >= s.start && pos < s.end) || tl.stages[tl.stages.length - 1];
 
   if (stage.key !== lastStage) {
     lastStage = stage.key;
-    document.documentElement.style.setProperty("--accent", COLORS[stage.key]);
-    $("stageName").textContent = stage.title;
+    document.body.dataset.stage = stage.key;
+    $("stageName").textContent = L.stage[stage.key];
+    $("stageDeva").textContent = L.stageAlt[stage.key];
   }
 
-  let scale = 0.8, phase = "", halo = 0.45;
+  // Fast rhythms move the sun less, so it pulses gently instead of flickering.
+  const amp = st.dur < 0.6 ? 0.45 : st.dur < 1 ? 0.7 : 1;
+  const top = SMALL + (BIG - SMALL) * amp;
+  let b = 0.88, word = "", glow = 0.5, calm = false;
   switch (st.phase) {
-    case "in": scale = SMALL + (BIG - SMALL) * ease(x); phase = st.kind === "chant" ? "Breathe in" : "In"; halo = 0.35 + 0.35 * x; break;
-    case "hold": scale = BIG; phase = "Hold"; halo = 0.7; break;
-    case "out": scale = BIG - (BIG - SMALL) * ease(x); phase = "Out"; halo = 0.7 - 0.35 * x; break;
-    case "holdOut": scale = SMALL; phase = st.kind === "chant" ? "" : "Hold"; halo = 0.3; break;
-    case "chant": scale = BIG - 0.18 * x; phase = x < 0.25 ? "Aaa" : x < 0.5 ? "Ooo" : "Mmm"; halo = 0.55 + 0.15 * Math.sin(pos * 9); break;
-    case "rest": scale = 0.8 + 0.03 * Math.sin((pos * 2 * Math.PI) / 10); phase = st.label; break;
-    default: scale = 0.8 + 0.025 * Math.sin((pos * 2 * Math.PI) / 8); phase = st.label;
+    case "in": b = SMALL + (top - SMALL) * ease(x); word = st.kind === "chant" ? L.phase.chantIn : L.phase.in; glow = 0.4 + 0.4 * x; break;
+    case "hold": b = top; word = L.phase.hold; glow = 0.8; break;
+    case "out": b = top - (top - SMALL) * ease(x); word = L.phase.out; glow = 0.8 - 0.4 * x; break;
+    case "holdOut": b = SMALL; word = st.kind === "chant" ? "" : L.phase.holdOut; glow = 0.4; break;
+    case "chant": b = BIG - 0.16 * x; word = x < 0.25 ? L.phase.a : x < 0.5 ? L.phase.u : L.phase.m; glow = 0.75 + 0.1 * Math.sin(pos * 9); break;
+    default: b = 0.86 + 0.03 * Math.sin((pos * 2 * Math.PI) / 10); glow = 0.55; calm = true;
   }
-  if (st.kind === "breath" && st.dur < 0.6) phase = st.phase === "in" ? "In" : "Out";
-  if (!P.running && P.started) phase = "Paused";
+  if (!P.running && P.started) { word = L.phase.paused; calm = true; }
 
-  $("orb").style.transform = `scale(${scale.toFixed(4)})`;
-  $("halo").style.opacity = halo.toFixed(3);
-  $("phase").textContent = phase;
+  root.style.setProperty("--breath", b.toFixed(4));
+  root.style.setProperty("--glow", glow.toFixed(3));
+  root.style.setProperty("--rise", Math.pow(pos / tl.total, 0.85).toFixed(4));
 
-  let count = "";
-  if (st.kind === "breath") count = `${st.i} / ${st.n}${st.tier ? " · " + st.tier : ""}`;
-  else if (st.kind === "chant") count = `${st.i} / ${st.n}`;
-  $("count").textContent = count;
+  const ph = $("phase");
+  if (ph.textContent !== word) ph.textContent = word;
+  ph.classList.toggle("calm", calm);
+  $("count").textContent = st.kind === "breath" || st.kind === "chant" ? L.count(st.i, st.n) : "";
   $("sub").textContent = st.sub || "";
-  $("bpm").textContent = st.bpm ? (Math.round(st.bpm * 10) / 10).toString() : "—";
+  $("bpm").textContent = st.bpm ? String(Math.round(st.bpm * 10) / 10) : "—";
   $("stageLeft").textContent = fmt(stage.end - pos);
   $("totalLeft").textContent = fmt(tl.total - pos);
-
-  const stageFrac = (pos - stage.start) / (stage.end - stage.start);
-  $("ringFg").style.strokeDashoffset = (590.6 * (1 - stageFrac)).toFixed(1);
   [...$("track").children].forEach((seg, i) => {
     const s = tl.stages[i];
     const f = pos >= s.end ? 1 : pos <= s.start ? 0 : (pos - s.start) / (s.end - s.start);
@@ -193,11 +181,21 @@ function frame() {
 }
 requestAnimationFrame(frame);
 
+const ICON_PAUSE = '<path d="M9 6v12M15 6v12"/>', ICON_PLAY = '<path d="M8 5.5v13l11-6.5z"/>';
 function setPlayIcon() {
-  $("playBtn").textContent = P.running ? "❚❚" : "▶";
+  $("playIcon").innerHTML = P.running ? ICON_PAUSE : ICON_PLAY;
   $("playBtn").setAttribute("aria-label", P.running ? "Pause" : "Resume");
   if ("mediaSession" in navigator) navigator.mediaSession.playbackState = P.running ? "playing" : "paused";
 }
+
+// Controls fade while you practise; any touch, key or mouse move brings them back.
+let idleT = null;
+function nudge() {
+  document.body.classList.remove("immersed");
+  clearTimeout(idleT);
+  if (P.running) idleT = setTimeout(() => document.body.classList.add("immersed"), 5000);
+}
+["pointermove", "pointerdown", "keydown"].forEach((e) => document.addEventListener(e, nudge, { passive: true }));
 
 // ── wake lock ───────────────────────────────────────────────
 let lock = null;
@@ -212,90 +210,101 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 // ── screens & flow ──────────────────────────────────────────
 function show(id) {
   document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === id));
+  if (id !== "practice") {
+    document.body.dataset.stage = id;
+    root.style.setProperty("--rise", id === "done" ? "0.8" : "0");
+    root.style.setProperty("--breath", "0.9");
+  }
+  document.body.classList.remove("immersed");
   window.scrollTo(0, 0);
 }
 
 async function begin() {
   audio.init();
   audio.setVolume("voice", cfg.volVoice); audio.setVolume("cues", cfg.volCues); audio.setVolume("ambience", cfg.volAmb);
-  voice.voiceURI = cfg.deviceVoice;
+  voice.voiceURI = cfg.deviceVoice; voice.lang = cfg.lang;
   const needed = PROMPT_IDS.filter((id) => cfg.voiceCounts || !id.startsWith("cue_"));
-  let prepTimer = null;
   if (cfg.voiceMode === "auto") {
     const dlg = $("preparing");
-    prepTimer = setTimeout(() => dlg.showModal(), 250);
+    const t = setTimeout(() => dlg.showModal(), 250);
     await voice.prepare("auto", needed, (f) => {
       $("prepBar").style.width = Math.round(f * 100) + "%";
-      $("prepText").textContent = `Loading voice… ${Math.round(f * 100)}%`;
+      $("prepText").textContent = L.loading(Math.round(f * 100));
     });
-    clearTimeout(prepTimer); if (dlg.open) dlg.close();
+    clearTimeout(t); if (dlg.open) dlg.close();
   } else await voice.prepare(cfg.voiceMode, needed);
 
-  tl = buildTimeline(practiceParams(), { voiceDur: (id) => voice.duration(id), voiceCounts: cfg.voiceCounts });
+  tl = buildTimeline(practiceParams(), { voiceDur: (id) => voice.duration(id), voiceCounts: cfg.voiceCounts, lang: cfg.lang });
   P.pos = 0; P.started = true; lastStage = null;
   buildTrack();
   show("practice");
   startPlayback();
-  sessionStart = Date.now();
   if ("mediaSession" in navigator) {
     try {
-      navigator.mediaSession.metadata = new MediaMetadata({ title: "Sudarshan practice", artist: "Guided breath" });
+      navigator.mediaSession.metadata = new MediaMetadata({ title: "Sudarshan", artist: L.stage.kriya });
       navigator.mediaSession.setActionHandler("play", () => !P.running && startPlayback());
       navigator.mediaSession.setActionHandler("pause", () => pausePlayback());
     } catch (e) {}
   }
 }
 
-let sessionStart = 0;
 function finish(completed) {
   const pos = P.clock();
   pausePlayback(); P.started = false; ticker.postMessage(0);
-  if (completed) {
-    voice.play("complete", audio.now() + 0.4);
-    audio.bowl(audio.now() + 0.1, 196, 7, 0.22);
-  }
+  if (completed) { voice.play("complete", audio.now() + 0.4); audio.bowl(audio.now() + 0.1, 196, 7, 0.22); }
   const minutes = Math.round(pos / 60);
   const hist = store.get("history", []);
   hist.push({ ts: Date.now(), preset: cfg.preset, minutes, completed: !!completed });
   store.set("history", hist.slice(-400));
-  $("doneSummary").textContent = completed
-    ? `${minutes} minutes · ${PRESETS[cfg.preset].label} practice`
-    : `Ended after ${minutes} minute${minutes === 1 ? "" : "s"}. Rest a moment before you get up.`;
+  $("doneSummary").textContent = completed ? L.doneSummary(minutes, L.preset[cfg.preset]) : L.endedEarly(minutes);
   document.querySelectorAll("#feel button").forEach((b) => b.classList.remove("on"));
   show("done");
+}
+
+// ── language & home ─────────────────────────────────────────
+function applyLang() {
+  L = STR[cfg.lang] || STR.hi;
+  root.lang = L.htmlLang;
+  voice.lang = cfg.lang;
+  const extra = { l_stage: L.left.stage, l_total: L.left.total, l_bpm: L.left.bpm };
+  document.querySelectorAll("[data-i]").forEach((el) => {
+    const v = L.ui[el.dataset.i] ?? extra[el.dataset.i];
+    if (typeof v === "string") el.textContent = v;
+  });
+  $("titleMain").textContent = cfg.lang === "hi" ? "सुदर्शन" : "Sudarshan";
+  $("titleAlt").textContent = cfg.lang === "hi" ? "Sudarshan" : "सुदर्शन";
+  $("contra").innerHTML = L.ui.contra.map((c) => `<li>${c}</li>`).join("");
+  document.querySelectorAll("#feel button").forEach((b, i) => (b.textContent = L.ui.feel[i]));
+  document.querySelectorAll(".lang button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === cfg.lang)));
+  fillDeviceVoices();
+  renderHome(); syncSettings();
 }
 
 function renderHome() {
   const pres = $("presets"); pres.innerHTML = "";
   for (const [key, p] of Object.entries(PRESETS)) {
-    const t = buildTimeline(Object.assign({}, p, { kriyaRounds: +cfg.kriyaRounds, restMin: key === cfg.preset ? +cfg.restMin : p.restMin }, key === cfg.preset ? cfg.pace : {}));
+    const pp = Object.assign({}, p, { kriyaRounds: +cfg.kriyaRounds }, key === cfg.preset ? { restMin: +cfg.restMin, ...cfg.pace } : {});
+    const t = buildTimeline(pp, { lang: cfg.lang });
     const b = document.createElement("button");
-    b.className = "preset"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(key === cfg.preset));
-    b.innerHTML = `<b>${p.label}</b><span>${Math.round(t.total / 60)} min</span>`;
+    b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(key === cfg.preset));
+    b.innerHTML = `<b>${L.preset[key]}</b><span>${L.min(Math.round(t.total / 60))}</span>`;
     b.onclick = () => { cfg.preset = key; cfg.pace = {}; cfg.restMin = p.restMin; save(); renderHome(); syncSettings(); };
     pres.appendChild(b);
   }
   const p = practiceParams();
-  const t = buildTimeline(p);
-  $("totalTime").textContent = `≈ ${Math.round(t.total / 60)} min`;
-  const detail = {
-    settle: "Arrive and settle",
-    ujjayi: `${p.ujjayiBreaths} breaths × 3 stages · ${p.ujjayiBpm}/min`,
-    bhastrika: `${p.bhastrikaRounds} rounds × ${p.bhastrikaBreaths} · ${p.bhastrikaBpm}/min`,
-    om: "3 chants, then silence",
-    kriya: `${p.kriyaRounds} × (${p.slowN} slow · ${p.medN} medium · ${p.fastN} fast)`,
-    rest: `${p.restMin} min lying down`,
-  };
+  const t = buildTimeline(p, { lang: cfg.lang });
+  const d = L.detail(p);
   $("sequence").innerHTML = t.stages.map((s) =>
-    `<li><i style="background:${COLORS[s.key]}"></i><div>${s.title}<small>${detail[s.key]}</small></div><time>${fmt(s.end - s.start)}</time></li>`).join("");
+    `<li style="--dot:${DOT[s.key]}"><div><span class="nm">${L.stage[s.key]}</span><span class="alt">${L.stageAlt[s.key]}</span><small>${d[s.key]}</small></div><time>${fmt(s.end - s.start)}</time></li>`).join("");
 
   const hist = store.get("history", []).filter((h) => h.completed);
+  $("history").textContent = "";
   if (hist.length) {
     const days = new Set(hist.map((h) => new Date(h.ts).toDateString()));
-    let streak = 0; const d = new Date();
-    if (!days.has(d.toDateString())) d.setDate(d.getDate() - 1);
-    while (days.has(d.toDateString())) { streak++; d.setDate(d.getDate() - 1); }
-    $("history").textContent = `${hist.length} session${hist.length > 1 ? "s" : ""} completed` + (streak > 1 ? ` · ${streak}-day streak` : "");
+    let streak = 0; const day = new Date();
+    if (!days.has(day.toDateString())) day.setDate(day.getDate() - 1);
+    while (days.has(day.toDateString())) { streak++; day.setDate(day.getDate() - 1); }
+    $("history").textContent = L.history(hist.length, streak);
   }
 }
 
@@ -306,19 +315,20 @@ function syncSettings() {
   $("volVoice").value = cfg.volVoice; $("volCues").value = cfg.volCues; $("volAmb").value = cfg.volAmb;
   $("kriyaRounds").value = cfg.kriyaRounds; $("restMin").value = cfg.restMin;
   const p = practiceParams();
-  for (const [id, out, unit] of [["ujjayiBpm", "oUjj", "/min"], ["bhastrikaBpm", "oBh", "/min"], ["medBpm", "oMed", "/min"], ["fastBpm", "oFast", "/min"]]) {
-    $(id).value = p[id]; $(out).textContent = p[id] + unit;
+  for (const [id, out] of [["ujjayiBpm", "oUjj"], ["bhastrikaBpm", "oBh"], ["medBpm", "oMed"], ["fastBpm", "oFast"]]) {
+    $(id).value = p[id]; $(out).textContent = `${p[id]} / min`;
   }
   $("deviceVoiceField").style.display = cfg.voiceMode === "off" ? "none" : "";
-  const status = { static: "Natural voice ready (pre-recorded).", api: "Natural voice ready (ElevenLabs).", browser: "Using your device's voice. Add an ElevenLabs key on the server for a natural voice." };
-  $("voiceStatus").textContent = cfg.voiceMode === "auto" ? status[voice.available] || "" : "";
+  const avail = voice.available === "static" && !voice.hasStatic("welcome") ? "browser" : voice.available;
+  $("voiceStatus").textContent = cfg.voiceMode === "auto" && avail ? L.voiceStatus[avail] || "" : "";
 }
 function fillDeviceVoices() {
   const sel = $("deviceVoice");
-  const list = voice.browserVoices.filter((v) => /^en/i.test(v.lang));
+  const re = cfg.lang === "hi" ? /^hi/i : /^en/i;
+  const list = voice.browserVoices.filter((v) => re.test(v.lang));
   const all = list.length ? list : voice.browserVoices;
-  sel.innerHTML = `<option value="">Automatic</option>` + all.map((v) => `<option value="${v.voiceURI}">${v.name} · ${v.lang}</option>`).join("");
-  sel.value = cfg.deviceVoice;
+  sel.innerHTML = `<option value="">${L.deviceAuto}</option>` + all.map((v) => `<option value="${v.voiceURI}">${v.name} (${v.lang})</option>`).join("");
+  sel.value = all.some((v) => v.voiceURI === cfg.deviceVoice) ? cfg.deviceVoice : "";
 }
 voice.onvoices = fillDeviceVoices;
 
@@ -330,46 +340,45 @@ function bindSettings() {
   on("cueStyle", "change", (e) => { cfg.cueStyle = e.target.value; save(); });
   on("omDrone", "change", (e) => { cfg.omDrone = e.target.checked; save(); });
   on("ambience", "change", (e) => { cfg.ambience = e.target.value; save(); if (P.running) audio.startAmbience(cfg.ambience); });
-  for (const [id, key, bus] of [["volVoice", "volVoice", "voice"], ["volCues", "volCues", "cues"], ["volAmb", "volAmb", "ambience"]])
-    on(id, "input", (e) => { cfg[key] = +e.target.value; audio.setVolume(bus, cfg[key]); save(); });
+  for (const [id, bus] of [["volVoice", "voice"], ["volCues", "cues"], ["volAmb", "ambience"]])
+    on(id, "input", (e) => { cfg[id] = +e.target.value; audio.setVolume(bus, cfg[id]); save(); });
   on("kriyaRounds", "change", (e) => { cfg.kriyaRounds = +e.target.value; save(); renderHome(); });
   on("restMin", "change", (e) => { cfg.restMin = +e.target.value; save(); renderHome(); });
   for (const id of ["ujjayiBpm", "bhastrikaBpm", "medBpm", "fastBpm"])
     on(id, "input", (e) => { cfg.pace = Object.assign({}, cfg.pace, { [id]: +e.target.value }); save(); syncSettings(); renderHome(); });
   on("resetPace", "click", () => { cfg.pace = {}; save(); syncSettings(); renderHome(); });
-  on("testVoice", "click", async () => {
-    audio.init(); audio.setVolume("voice", cfg.volVoice); voice.voiceURI = cfg.deviceVoice;
+  on("testVoice", "click", () => {
+    audio.init(); audio.setVolume("voice", cfg.volVoice); voice.voiceURI = cfg.deviceVoice; voice.lang = cfg.lang;
     if (cfg.voiceMode === "off") return;
-    if (cfg.voiceMode === "browser") { voice.source = "browser"; voice.speak("Breathe in slowly, and let the breath go."); return; }
+    if (cfg.voiceMode === "browser") { voice.source = "browser"; voice.speak(L.sample); return; }
     voice.source = voice.available; voice.preview("settle");
   });
 }
 
 // ── wiring ──────────────────────────────────────────────────
 document.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => { syncSettings(); $(b.dataset.open).showModal(); }));
+document.querySelectorAll(".lang button").forEach((b) => b.addEventListener("click", () => { cfg.lang = b.dataset.lang; save(); applyLang(); }));
 $("beginBtn").onclick = () => { $("safeOk").checked = store.get("safeAck", false); $("safeGo").disabled = !$("safeOk").checked; $("safety").showModal(); };
 $("safeOk").onchange = (e) => ($("safeGo").disabled = !e.target.checked);
-$("safety").addEventListener("close", () => {
-  if ($("safety").returnValue === "ok") { store.set("safeAck", true); begin(); }
-});
+$("safety").addEventListener("close", () => { if ($("safety").returnValue === "ok") { store.set("safeAck", true); begin(); } });
 $("playBtn").onclick = () => (P.running ? pausePlayback() : startPlayback());
 $("prevBtn").onclick = () => {
   const pos = P.clock();
   let i = tl.stages.findIndex((s) => pos >= s.start && pos < s.end);
+  if (i < 0) i = tl.stages.length - 1;
   if (pos - tl.stages[i].start < 3 && i > 0) i--;
   seek(tl.stages[i].start);
 };
 $("nextBtn").onclick = () => {
-  const pos = P.clock();
-  const nxt = tl.stages.find((s) => s.start > pos + 0.01);
+  const nxt = tl.stages.find((s) => s.start > P.clock() + 0.01);
   if (nxt) seek(nxt.start); else finish(false);
 };
 $("endBtn").onclick = () => finish(P.clock() >= tl.total - 1);
 $("homeBtn").onclick = () => { renderHome(); show("home"); };
-document.querySelectorAll("#feel button").forEach((b) => b.onclick = () => {
+document.querySelectorAll("#feel button").forEach((b) => (b.onclick = () => {
   document.querySelectorAll("#feel button").forEach((x) => x.classList.toggle("on", x === b));
   const hist = store.get("history", []); if (hist.length) { hist[hist.length - 1].feel = +b.dataset.v; store.set("history", hist); }
-});
+}));
 document.addEventListener("keydown", (e) => {
   if (!$("practice").classList.contains("active") || document.querySelector("dialog[open]")) return;
   if (e.code === "Space") { e.preventDefault(); $("playBtn").click(); }
@@ -379,9 +388,8 @@ document.addEventListener("keydown", (e) => {
 });
 
 bindSettings();
-renderHome();
-syncSettings();
+applyLang();
 voice.detect().then(syncSettings);
 
-// Small hook for automated checks and power users (e.g. sudarshan.seek(600)).
+// Small hook for automated checks and power users, e.g. sudarshan.seek(600).
 window.sudarshan = { seek: (s) => tl && seek(s), get position() { return P.clock(); }, get timeline() { return tl; } };

@@ -1,5 +1,7 @@
 # Sudarshan · Guided cyclical breath practice
 
+Free for everyone: open the site and practise. Hindi by default, with an English switch.
+
 A web app that guides a full ~30-minute breath practice inspired by **Sudarshan Kriya Yoga (SKY)**, with voice guidance, breath sounds and visual pacing. Every cue is scheduled on the Web Audio clock, so the rhythm stays exact even at 80 breaths per minute and in a background tab.
 
 > Not affiliated with or endorsed by the Art of Living Foundation. Sudarshan Kriya is taught in person by certified teachers. This app is a home-practice companion, not a replacement for that instruction or for medical advice.
@@ -27,11 +29,11 @@ The Ujjayi count ratio and hand positions are those commonly taught; they're adj
 
 ## Voice
 
-Voice prompts are in `prompts.js` (original wording). The app picks the best source available:
+Voice prompts are in `prompts.js` (original wording, Hindi and English). Interface strings are in `i18n.js`. The app picks the best source available:
 
-1. **Pre-recorded ElevenLabs files** in `/voice` — run `ELEVENLABS_API_KEY=... npm run voice` and commit the folder. No runtime cost.
+1. **Pre-recorded ElevenLabs files** in `/voice/hi` and `/voice/en` — run `ELEVENLABS_API_KEY=... ELEVENLABS_VOICE_ID=... npm run voice` and commit the folder. No runtime cost, so the site stays free.
 2. **Live ElevenLabs** via `/api/tts` — set `ELEVENLABS_API_KEY` (and optionally `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL`) in Vercel → Project → Settings → Environment Variables, then redeploy. The function only speaks prompts from `prompts.js` and responses are CDN-cached.
-3. **Device voice** (Web Speech API) as fallback.
+3. **Device voice** (Web Speech API, e.g. Google हिन्दी in Chrome) as fallback.
 
 When natural audio is loaded, the gaps for each instruction are sized to the real clip length.
 

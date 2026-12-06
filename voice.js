@@ -4,7 +4,7 @@
 //   2. /api/tts proxy (needs ELEVENLABS_API_KEY on Vercel)
 //   3. window.speechSynthesis
 
-import { PROMPTS, PROMPT_IDS } from "./prompts.js";
+import { prompt, PROMPT_IDS } from "./prompts.js";
 
 function hash(s) {
   let h = 2166136261;
@@ -16,6 +16,7 @@ export class VoiceManager {
   constructor(audio) {
     this.audio = audio;
     this.source = "browser";      // "static" | "api" | "browser" | "off"
+    this.lang = "hi";
     this.buffers = new Map();
     this.manifest = null;
     this.browserVoices = [];
@@ -42,10 +43,14 @@ export class VoiceManager {
     return (this.available = "browser");
   }
 
+  key(id) { return this.lang + ":" + id; }
+  hasStatic(id) {
+    const m = this.manifest && this.manifest.langs && this.manifest.langs[this.lang];
+    return !!(m && m.files[id]);
+  }
   url(id) {
-    if (this.available === "static" && this.manifest && this.manifest.files[id])
-      return "/voice/" + this.manifest.files[id];
-    return `/api/tts?id=${encodeURIComponent(id)}&v=${hash(PROMPTS[id])}`;
+    if (this.hasStatic(id)) return `/voice/${this.lang}/${this.manifest.langs[this.lang].files[id]}`;
+    return `/api/tts?lang=${this.lang}&id=${encodeURIComponent(id)}&v=${hash(prompt(this.lang, id))}`;
   }
 
   /**
@@ -56,7 +61,7 @@ export class VoiceManager {
     if (mode === "off") return (this.source = "off");
     if (mode === "browser" || !this.audio.ok || this.available === "browser")
       return (this.source = "speechSynthesis" in window ? "browser" : "off");
-    const need = ids.filter((id) => !this.buffers.has(id));
+    const need = ids.filter((id) => !this.buffers.has(this.key(id)));
     let done = ids.length - need.length, failed = 0;
     onProgress && onProgress(done / ids.length);
     const queue = need.slice();
@@ -67,26 +72,26 @@ export class VoiceManager {
           const r = await fetch(this.url(id));
           if (!r.ok) throw new Error(r.status);
           const buf = await this.audio.ctx.decodeAudioData(await r.arrayBuffer());
-          this.buffers.set(id, buf);
+          this.buffers.set(this.key(id), buf);
         } catch (e) { failed++; }
         done++; onProgress && onProgress(done / ids.length);
       }
     };
     await Promise.all([worker(), worker(), worker(), worker()]);
-    if (failed && failed === need.length && !this.buffers.size)
+    if (failed && failed === need.length && !ids.some((id) => this.buffers.has(this.key(id))))
       return (this.source = "speechSynthesis" in window ? "browser" : "off");
     return (this.source = this.available);
   }
 
   duration(id) {
-    const b = this.buffers.get(id);
+    const b = this.buffers.get(this.key(id));
     return b ? b.duration : undefined;
   }
 
   /** Play prompt `id` at audio time `when`; `offset` = seconds already elapsed. */
   play(id, when, offset = 0, posNow = 0) {
     if (this.source === "off") return;
-    const buf = this.buffers.get(id);
+    const buf = this.buffers.get(this.key(id));
     if (buf && this.source !== "browser") {
       if (offset >= buf.duration) return;
       const n = this.audio.playVoice(buf, when, offset);
@@ -96,7 +101,7 @@ export class VoiceManager {
     // Browser speech: fire on a timer; restart from the top if resumed mid-prompt.
     if (!("speechSynthesis" in window)) return;
     const delay = Math.max(0, (when - this.audio.now()) * 1000);
-    const tm = setTimeout(() => { this.timers.delete(tm); this.speak(PROMPTS[id]); }, delay);
+    const tm = setTimeout(() => { this.timers.delete(tm); this.speak(prompt(this.lang, id)); }, delay);
     this.timers.add(tm);
   }
 
@@ -104,7 +109,7 @@ export class VoiceManager {
     try {
       const u = new SpeechSynthesisUtterance(text);
       const v = this.browserVoices.find((x) => x.voiceURI === this.voiceURI) || this.pickVoice();
-      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-US";
+      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = this.lang === "hi" ? "hi-IN" : "en-US";
       u.rate = this.rate; u.pitch = 0.95; u.volume = Math.min(1, this.audio.vol.voice + 0.1);
       if (speechSynthesis.speaking) speechSynthesis.cancel();
       speechSynthesis.speak(u);
@@ -112,6 +117,10 @@ export class VoiceManager {
   }
 
   pickVoice() {
+    if (this.lang === "hi") {
+      const hi = this.browserVoices.filter((v) => /^hi/i.test(v.lang));
+      return hi.find((v) => /natural|neural|google|swara|madhur/i.test(v.name)) || hi[0] || null;
+    }
     const en = this.browserVoices.filter((v) => /^en/i.test(v.lang));
     return (
       en.find((v) => /natural|neural|premium|enhanced/i.test(v.name)) ||
@@ -135,15 +144,15 @@ export class VoiceManager {
     if (this.source === "off") return;
     if (this.source !== "browser" && this.available !== "browser" && this.audio.ok) {
       try {
-        if (!this.buffers.has(id)) {
+        if (!this.buffers.has(this.key(id))) {
           const r = await fetch(this.url(id));
-          if (r.ok) this.buffers.set(id, await this.audio.ctx.decodeAudioData(await r.arrayBuffer()));
+          if (r.ok) this.buffers.set(this.key(id), await this.audio.ctx.decodeAudioData(await r.arrayBuffer()));
         }
-        const b = this.buffers.get(id);
+        const b = this.buffers.get(this.key(id));
         if (b) { this.playing.add(this.audio.playVoice(b, this.audio.now())); return; }
       } catch (e) {}
     }
-    this.speak(PROMPTS[id]);
+    this.speak(prompt(this.lang, id));
   }
 }
 

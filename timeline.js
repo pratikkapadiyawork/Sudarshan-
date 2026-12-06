@@ -8,7 +8,8 @@
 //    40 medium (40-50 bpm), 40 fast (60-80 bpm), ending with 8-10 slow breaths
 //    and 5 min supine rest (Frontiers in Psychology 2024, 15:1327119, Table 2)
 
-import { PROMPTS } from "./prompts.js";
+import { prompt } from "./prompts.js";
+import { STR } from "./i18n.js";
 
 export const PRESETS = {
   gentle: {
@@ -49,8 +50,8 @@ export const STAGES = [
 const WORDS_PER_SEC = 2.15;
 
 /** Estimated spoken length of a prompt, in seconds. */
-export function estimateSpeech(id) {
-  const text = PROMPTS[id] || "";
+export function estimateSpeech(id, lang = "hi") {
+  const text = prompt(lang, id) || "";
   const words = text.split(/\s+/).filter(Boolean).length;
   const pauses = (text.match(/[.,]/g) || []).length * 0.25;
   return words / WORDS_PER_SEC + pauses;
@@ -64,9 +65,11 @@ export function estimateSpeech(id) {
  *  voices: [{t,id,stage}]
  */
 export function buildTimeline(p, opt = {}) {
+  const lang = STR[opt.lang] ? opt.lang : "hi";
+  const L = STR[lang];
   const speech = (id) => {
     const d = opt.voiceDur && opt.voiceDur(id);
-    return d && isFinite(d) ? d : estimateSpeech(id);
+    return d && isFinite(d) ? d : estimateSpeech(id, lang);
   };
   const steps = [];
   const voices = [];
@@ -78,7 +81,7 @@ export function buildTimeline(p, opt = {}) {
   const beginStage = (key) => {
     if (stageKey) stageSpans[stageSpans.length - 1].end = r3(t);
     stageKey = key;
-    stageSpans.push({ key, title: STAGES.find((s) => s.key === key).title, start: r3(t), end: null });
+    stageSpans.push({ key, title: L.stage[key], start: r3(t), end: null });
   };
   const push = (s) => {
     steps.push({ start: r3(t), stage: stageKey, ...s, dur: r3(s.dur) });
@@ -98,20 +101,20 @@ export function buildTimeline(p, opt = {}) {
 
   // ── Settle ───────────────────────────────────────────────
   beginStage("settle");
-  guide("welcome", "Settle", "Spine upright · eyes closed", 0, 2);
-  guide("settle", "Settle", "Natural breath", 14, 6);
+  guide("welcome", L.stage.settle, L.sub.settle1, 0, 2);
+  guide("settle", L.stage.settle, L.sub.settle2, 14, 6);
 
   // ── Ujjayi: three stages (hand positions) ────────────────
   beginStage("ujjayi");
-  guide("ujjayi_intro", "Ujjayi", "Victorious breath");
+  guide("ujjayi_intro", L.stage.ujjayi, L.sub.ujjayi);
   const cyc = 60 / p.ujjayiBpm;
   const sum = UJJAYI_RATIO.reduce((a, b) => a + b, 0);
   const [uin, uhi, uout, uho] = UJJAYI_RATIO.map((r) => (r / sum) * cyc);
-  const hands = ["Hands on waist", "Hands under armpits", "Hands behind shoulders"];
+  const hands = L.hands;
   for (let s = 1; s <= 3; s++) {
-    guide(`ujjayi_s${s}`, "Ujjayi", `Stage ${s} of 3 · ${hands[s - 1]}`, 0, 1.2);
+    guide(`ujjayi_s${s}`, L.stage.ujjayi, L.sub.ujStage(s, hands[s - 1]), 0, 1.2);
     for (let i = 1; i <= p.ujjayiBreaths; i++) {
-      const base = { kind: "breath", label: "Ujjayi", sub: `Stage ${s} of 3 · ${hands[s - 1]}`,
+      const base = { kind: "breath", label: "Ujjayi", sub: L.sub.ujStage(s, hands[s - 1]),
         i, n: p.ujjayiBreaths, round: s, rounds: 3, bpm: p.ujjayiBpm, style: "ujjayi" };
       if (opt.voiceCounts) say("cue_in");
       push({ ...base, phase: "in", dur: uin });
@@ -121,7 +124,7 @@ export function buildTimeline(p, opt = {}) {
       push({ ...base, phase: "out", dur: uout });
       push({ ...base, phase: "holdOut", dur: uho });
     }
-    rest(s < 3 ? 20 : 15, "Rest", "Normal breathing", "ujjayi_rest");
+    rest(s < 3 ? 20 : 15, L.label.rest, L.sub.rest, "ujjayi_rest");
     // ensure the rest is long enough for the spoken prompt
     const last = steps[steps.length - 1];
     const need = speech("ujjayi_rest") + 4;
@@ -130,37 +133,37 @@ export function buildTimeline(p, opt = {}) {
 
   // ── Bhastrika: rounds of bellows breath ─────────────────
   beginStage("bhastrika");
-  guide("bhastrika_intro", "Bhastrika", "Bellows breath");
+  guide("bhastrika_intro", L.stage.bhastrika, L.sub.bhastrika);
   const bc = 60 / p.bhastrikaBpm;
   for (let r = 1; r <= p.bhastrikaRounds; r++) {
-    guide(`bhastrika_r${Math.min(r, 3)}`, "Bhastrika", `Round ${r} of ${p.bhastrikaRounds}`, 0, 0.6);
+    guide(`bhastrika_r${Math.min(r, 3)}`, L.stage.bhastrika, L.sub.bhRound(r, p.bhastrikaRounds), 0, 0.6);
     for (let i = 1; i <= p.bhastrikaBreaths; i++) {
-      const base = { kind: "breath", label: "Bhastrika", sub: `Round ${r} of ${p.bhastrikaRounds}`,
+      const base = { kind: "breath", label: "Bhastrika", sub: L.sub.bhRound(r, p.bhastrikaRounds),
         i, n: p.bhastrikaBreaths, round: r, rounds: p.bhastrikaRounds, bpm: p.bhastrikaBpm, style: "bhastrika" };
       push({ ...base, phase: "in", dur: bc / 2 });
       push({ ...base, phase: "out", dur: bc / 2 });
     }
-    rest(Math.max(20, speech("bhastrika_rest") + 6), "Rest", "Hands down · feel the body", "bhastrika_rest");
+    rest(Math.max(20, speech("bhastrika_rest") + 6), L.label.rest, L.sub.bhRest, "bhastrika_rest");
   }
 
   // ── Om ×3 ───────────────────────────────────────────────
   beginStage("om");
-  guide("om_intro", "Om", "Three chants");
+  guide("om_intro", L.stage.om, L.sub.om);
   for (let c = 1; c <= 3; c++) {
-    const base = { kind: "chant", label: "Om", sub: `Chant ${c} of 3`, i: c, n: 3, style: "om" };
+    const base = { kind: "chant", label: "Om", sub: L.sub.chant(c), i: c, n: 3, style: "om" };
     push({ ...base, phase: "in", dur: 4 });
     push({ ...base, phase: "chant", dur: 12 });
     push({ ...base, phase: "holdOut", dur: 1.5 });
   }
-  rest(15, "Silence", "Feel the vibration", "om_rest");
+  rest(15, L.label.silence, L.sub.silence, "om_rest");
 
   // ── Sudarshan Kriya: cyclical slow / medium / fast ─────
   beginStage("kriya");
-  guide("kriya_intro", "Kriya", "Cyclical breath");
+  guide("kriya_intro", L.stage.kriya, L.sub.kriya);
   const block = (tier, bpm, n, r) => {
     const c = 60 / bpm;
     for (let i = 1; i <= n; i++) {
-      const base = { kind: "breath", label: "Kriya", sub: `Round ${r} of ${p.kriyaRounds} · ${tier}`,
+      const base = { kind: "breath", label: "Kriya", sub: L.sub.kRound(r, p.kriyaRounds, L.tier[tier]),
         i, n, round: r, rounds: p.kriyaRounds, bpm, tier, style: "kriya-" + tier.toLowerCase() };
       push({ ...base, phase: "in", dur: c / 2 });
       push({ ...base, phase: "out", dur: c / 2 });
@@ -168,15 +171,15 @@ export function buildTimeline(p, opt = {}) {
   };
   for (let r = 1; r <= p.kriyaRounds; r++) {
     say(`kriya_r${Math.min(r, 3)}`);
-    push({ kind: "guide", phase: "guide", label: "Kriya", sub: `Round ${r} · get ready`, dur: speech(`kriya_r${Math.min(r, 3)}`) + 0.8 });
+    push({ kind: "guide", phase: "guide", label: L.stage.kriya, sub: L.sub.ready(r), dur: speech(`kriya_r${Math.min(r, 3)}`) + 0.8 });
     block("Slow", p.slowBpm, p.slowN, r);
     say("kriya_medium", t - 0.9);
     block("Medium", p.medBpm, p.medN, r);
     say("kriya_fast", t - 0.7);
     block("Fast", p.fastBpm, p.fastN, r);
-    if (r < p.kriyaRounds) rest(Math.max(8, speech("kriya_between") + 4), "Normal breath", "Between rounds", "kriya_between");
+    if (r < p.kriyaRounds) rest(Math.max(8, speech("kriya_between") + 4), L.label.normal, L.sub.between, "kriya_between");
   }
-  guide("kriya_final", "Kriya", "Long slow breaths", 0, 0.8);
+  guide("kriya_final", L.stage.kriya, L.sub.longSlow, 0, 0.8);
   block("Slow", p.slowBpm, p.finalSlowN, p.kriyaRounds);
 
   // ── Rest (supine) ───────────────────────────────────────
@@ -188,7 +191,7 @@ export function buildTimeline(p, opt = {}) {
   if (restDur >= 240) say("rest_deep", restStart + restDur * 0.45);
   const endPromptAt = restStart + restDur - speech("rest_end") - 8;
   say("rest_end", endPromptAt);
-  push({ kind: "rest", phase: "rest", label: "Rest", sub: "Lie down · let go", dur: restDur });
+  push({ kind: "rest", phase: "rest", label: L.stage.rest, sub: L.sub.lie, dur: restDur });
   stageSpans[stageSpans.length - 1].end = r3(t);
 
   voices.sort((a, b) => a.t - b.t);

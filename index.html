@@ -1,204 +1,209 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="hi">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Sudarshan · Guided Cyclical Breath Practice</title>
-<meta name="description" content="A guided, precisely timed breath practice inspired by Sudarshan Kriya: Ujjayi, Bhastrika, Om and cyclical breathing, with voice guidance.">
-<meta name="theme-color" content="#0b1020">
+<title>Sudarshan · Guided breath practice at dawn</title>
+<meta name="description" content="A free, guided breath practice inspired by Sudarshan Kriya: Ujjayi, Bhastrika, Om and cyclical breathing, precisely timed, with voice guidance.">
+<meta name="theme-color" content="#141433">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Tiro+Devanagari+Sanskrit&family=Figtree:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css">
 </head>
-<body>
-<div class="sky" aria-hidden="true"></div>
+<body data-stage="home">
+
+<!-- The sky: shared by every screen -->
+<div class="sky" aria-hidden="true">
+  <div class="upper">
+    <div class="stars"></div>
+    <div class="sun-track" id="sunTrack">
+      <div class="sun-glow" id="halo"></div>
+      <div class="sun" id="orb"></div>
+    </div>
+  </div>
+  <div class="sea"><div class="reflection" id="reflection"></div></div>
+  <div class="horizon" id="track"></div>
+</div>
 
 <!-- ───────────── HOME ───────────── -->
 <main id="home" class="screen active">
-  <header class="brand">
-    <div class="mark" aria-hidden="true"></div>
-    <h1>Sudarshan</h1>
-    <p>Guided cyclical breath practice</p>
+  <div class="lang" role="group" aria-label="Language"><button data-lang="hi" aria-pressed="true">हिन्दी</button><button data-lang="en" aria-pressed="false">English</button></div>
+  <header class="title">
+    <p class="deva" id="titleAlt">Sudarshan</p>
+    <h1 id="titleMain">सुदर्शन</h1>
+    <p class="lede" data-i="lede">A guided breath practice for the quiet hours. Sit, close your eyes and follow the sound.</p>
   </header>
 
-  <section class="card">
-    <h2 class="label">Choose your practice</h2>
-    <div class="presets" id="presets" role="radiogroup" aria-label="Practice preset"></div>
-  </section>
+  <div class="choose" id="presets" role="radiogroup" aria-label="Length of practice"></div>
 
-  <section class="card">
-    <h2 class="label">The sequence <span id="totalTime" class="muted"></span></h2>
-    <ol class="sequence" id="sequence"></ol>
-  </section>
+  <button id="beginBtn" class="begin" data-i="begin">Begin practice</button>
 
-  <button id="beginBtn" class="primary big">Begin practice</button>
+  <ol class="path" id="sequence" aria-label="The sequence"></ol>
 
-  <div class="row-btns">
-    <button class="ghost" data-open="settings">Settings</button>
-    <button class="ghost" data-open="about">How it works</button>
-  </div>
-
+  <nav class="quiet">
+    <button data-open="settings" data-i="settings">Sound &amp; voice</button>
+    <button data-open="about" data-i="about">About the practice</button>
+  </nav>
   <p id="history" class="history"></p>
-
-  <p class="fine">Inspired by Sudarshan Kriya as described in published research. Not affiliated with or endorsed by the Art of Living Foundation. Best used as a home practice after learning the technique from a certified teacher.</p>
+  <p class="fine" data-i="fine">Free for everyone. Inspired by Sudarshan Kriya as described in published research; not affiliated with the Art of Living Foundation. Best practised after learning from a certified teacher.</p>
 </main>
 
 <!-- ───────────── PRACTICE ───────────── -->
 <main id="practice" class="screen" aria-live="polite">
-  <div class="topbar">
-    <button id="endBtn" class="icon" aria-label="End session" title="End (Esc)">✕</button>
-    <div class="stage-name" id="stageName">Settle</div>
-    <button class="icon" data-open="settings" aria-label="Settings" title="Settings">⚙</button>
+  <header class="stagehead">
+    <p class="deva" id="stageDeva">Settle</p>
+    <h2 id="stageName">Settle</h2>
+    <p class="sub" id="sub"></p>
+  </header>
+
+  <div class="breathword">
+    <p class="phase" id="phase">Settle</p>
+    <p class="count" id="count"></p>
   </div>
 
-  <div class="track" id="track" aria-hidden="true"></div>
-
-  <section class="orb-wrap">
-    <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
-      <circle cx="100" cy="100" r="94" class="ring-bg"/>
-      <circle cx="100" cy="100" r="94" class="ring-fg" id="ringFg"/>
-    </svg>
-    <div class="halo" id="halo"></div>
-    <div class="orb" id="orb"></div>
-    <div class="readout">
-      <div class="phase" id="phase">Ready</div>
-      <div class="count" id="count"></div>
-      <div class="sub" id="sub"></div>
+  <div class="chrome" id="chrome">
+    <div class="meta">
+      <span><b id="stageLeft">—</b> <i data-i="l_stage">left in stage</i></span>
+      <span><b id="totalLeft">—</b> <i data-i="l_total">left in total</i></span>
+      <span><b id="bpm">—</b> <i data-i="l_bpm">breaths a minute</i></span>
     </div>
-  </section>
-
-  <section class="stats">
-    <div><b id="stageLeft">—</b><span>stage</span></div>
-    <div><b id="totalLeft">—</b><span>remaining</span></div>
-    <div><b id="bpm">—</b><span>breaths/min</span></div>
-  </section>
-
-  <section class="controls">
-    <button id="prevBtn" class="round" aria-label="Previous stage" title="Previous stage (←)">⏮</button>
-    <button id="playBtn" class="round main" aria-label="Pause" title="Pause / resume (Space)">❚❚</button>
-    <button id="nextBtn" class="round" aria-label="Next stage" title="Next stage (→)">⏭</button>
-  </section>
-  <p class="hint">Eyes closed · breathe through the nose · stop and breathe normally if you feel dizzy</p>
+    <div class="controls">
+      <button id="endBtn" class="ctl" aria-label="End session" title="End (Esc)">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button id="prevBtn" class="ctl" aria-label="Previous stage" title="Previous stage (←)">
+        <svg viewBox="0 0 24 24"><path d="M17 6l-7 6 7 6M7 6v12"/></svg></button>
+      <button id="playBtn" class="ctl main" aria-label="Pause" title="Pause / resume (Space)">
+        <svg viewBox="0 0 24 24" id="playIcon"><path d="M9 6v12M15 6v12"/></svg></button>
+      <button id="nextBtn" class="ctl" aria-label="Next stage" title="Next stage (→)">
+        <svg viewBox="0 0 24 24"><path d="M7 6l7 6-7 6M17 6v12"/></svg></button>
+      <button class="ctl" data-open="settings" aria-label="Sound and voice" title="Sound & voice">
+        <svg viewBox="0 0 24 24"><path d="M4 9h3l5-4v14l-5-4H4zM16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11"/></svg></button>
+    </div>
+    <p class="hint" data-i="hint">If you feel dizzy, stop and breathe normally.</p>
+  </div>
 </main>
 
 <!-- ───────────── COMPLETE ───────────── -->
 <main id="done" class="screen">
-  <div class="mark big" aria-hidden="true"></div>
-  <h1 class="serif">Practice complete</h1>
-  <p id="doneSummary" class="muted center"></p>
-  <section class="card">
-    <h2 class="label">How do you feel?</h2>
+  <header class="title">
+    <p class="deva" lang="sa">शान्ति</p>
+    <h1 class="smaller" data-i="doneTitle">The practice is complete</h1>
+    <p class="lede" id="doneSummary"></p>
+  </header>
+  <div class="feel-q">
+    <p data-i="feelQ">How do you feel?</p>
     <div class="feel" id="feel">
-      <button data-v="1">Restless</button><button data-v="2">Okay</button><button data-v="3">Calm</button><button data-v="4">Peaceful</button><button data-v="5">Blissful</button>
+      <button data-v="1">Restless</button><button data-v="2">Settled</button><button data-v="3">Calm</button><button data-v="4">Light</button><button data-v="5">Blissful</button>
     </div>
-  </section>
-  <button id="homeBtn" class="primary">Done</button>
+  </div>
+  <button id="homeBtn" class="begin" data-i="ret">Return</button>
 </main>
 
 <!-- ───────────── SAFETY ───────────── -->
-<dialog id="safety" class="sheet">
+<dialog id="safety" class="veil">
   <form method="dialog">
-    <h2 class="serif">Before you begin</h2>
-    <p>This practice includes fast, forceful breathing. Please don't practice it if any of these apply to you:</p>
-    <ul class="contra">
+    <h2 data-i="safeTitle">Before you begin</h2>
+    <p data-i="safeIntro">Parts of this practice are fast and forceful. Please don't practise it if any of these apply to you:</p>
+    <ul class="contra" id="contra">
       <li>Pregnancy</li>
       <li>Seizure disorder or epilepsy</li>
       <li>Bipolar disorder, schizophrenia or schizoaffective disorder</li>
       <li>Major surgery in the past 8 weeks</li>
-      <li>Uncontrolled high blood pressure, heart condition or recent stroke</li>
+      <li>Uncontrolled blood pressure, a heart condition or a recent stroke</li>
     </ul>
-    <p class="muted">Practice on an empty stomach, seated on a mat. Breathe through the nose. If you feel dizzy, tingling or uneasy, stop, breathe normally and rest. Ask your doctor if you're unsure.</p>
-    <label class="check"><input type="checkbox" id="safeOk"> None of these apply to me, and I'll stop if I feel unwell.</label>
-    <div class="row-btns">
-      <button value="cancel" class="ghost">Cancel</button>
-      <button value="ok" id="safeGo" class="primary" disabled>Start</button>
+    <p class="soft" data-i="safeSoft">Sit on a mat on an empty stomach and breathe through the nose. If you feel dizzy, tingly or uneasy, stop and rest. Ask your doctor if you're unsure.</p>
+    <label class="check"><input type="checkbox" id="safeOk"> <span data-i="safeCheck">None of these apply to me, and I'll stop if I feel unwell.</span></label>
+    <div class="pair">
+      <button value="cancel" class="link" data-i="notNow">Not now</button>
+      <button value="ok" id="safeGo" class="begin small" disabled data-i="start">Start</button>
     </div>
   </form>
 </dialog>
 
 <!-- ───────────── PREPARING ───────────── -->
-<dialog id="preparing" class="sheet small">
-  <h2 class="serif">Preparing your guide</h2>
-  <p class="muted" id="prepText">Loading voice…</p>
+<dialog id="preparing" class="veil small">
+  <h2 data-i="prep">Preparing the guide</h2>
+  <p class="soft" id="prepText">Loading the voice…</p>
   <div class="bar"><i id="prepBar"></i></div>
 </dialog>
 
 <!-- ───────────── SETTINGS ───────────── -->
-<dialog id="settings" class="sheet">
+<dialog id="settings" class="veil">
   <form method="dialog" class="settings">
-    <div class="sheet-head"><h2 class="serif">Settings</h2><button class="icon" value="close" aria-label="Close">✕</button></div>
+    <div class="veil-head"><h2>Sound &amp; voice</h2><button class="x" value="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 
-    <h3>Voice guidance</h3>
-    <label class="field">Voice
+    <h3>Voice</h3>
+    <label class="field">Guide
       <select id="voiceMode">
-        <option value="auto">Natural voice if available, else device voice</option>
-        <option value="browser">Device voice</option>
-        <option value="off">No voice (sounds only)</option>
+        <option value="auto">Studio voice</option>
+        <option value="browser">This device's voice</option>
+        <option value="off">No voice</option>
       </select>
     </label>
-    <p class="muted small" id="voiceStatus"></p>
+    <p class="soft small" id="voiceStatus"></p>
     <label class="field" id="deviceVoiceField">Device voice
       <select id="deviceVoice"></select>
     </label>
-    <label class="check"><input type="checkbox" id="voiceCounts"> Speak "in / hold / out" during Ujjayi</label>
-    <button type="button" class="ghost small" id="testVoice">Test voice</button>
+    <label class="check"><input type="checkbox" id="voiceCounts"> Say "in", "hold", "out" during Ujjayi</label>
+    <button type="button" class="link" id="testVoice">Play a sample</button>
 
     <h3>Sound</h3>
     <label class="field">Breath cue
       <select id="cueStyle">
-        <option value="breath">Breath sound (follows each breath)</option>
-        <option value="bowl">Singing bowl & ticks</option>
+        <option value="breath">Breath sound</option>
+        <option value="bowl">Singing bowl</option>
         <option value="tick">Soft ticks</option>
-        <option value="silent">Silent (visual only)</option>
+        <option value="silent">Silent</option>
       </select>
     </label>
-    <label class="check"><input type="checkbox" id="omDrone"> Om drone to chant along with</label>
+    <label class="check"><input type="checkbox" id="omDrone"> Hum a low Om to chant along with</label>
     <label class="field">Background
       <select id="ambience">
-        <option value="drone">Tanpura-like drone</option>
+        <option value="drone">Tanpura drone</option>
         <option value="ocean">Ocean</option>
         <option value="wind">Soft wind</option>
-        <option value="none">None</option>
+        <option value="none">Silence</option>
       </select>
     </label>
-    <label class="slider">Voice volume <input type="range" id="volVoice" min="0" max="1" step="0.05"></label>
-    <label class="slider">Cue volume <input type="range" id="volCues" min="0" max="1" step="0.05"></label>
-    <label class="slider">Background volume <input type="range" id="volAmb" min="0" max="1" step="0.05"></label>
+    <label class="slider">Voice <input type="range" id="volVoice" min="0" max="1" step="0.05"></label>
+    <label class="slider">Breath cues <input type="range" id="volCues" min="0" max="1" step="0.05"></label>
+    <label class="slider">Background <input type="range" id="volAmb" min="0" max="1" step="0.05"></label>
 
-    <h3>Practice <span class="muted small">(applies to the next session)</span></h3>
+    <h3>Practice</h3>
+    <p class="soft small">Changes apply when you next begin.</p>
     <label class="field">Kriya rounds
       <select id="kriyaRounds"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
     </label>
     <label class="field">Rest at the end
-      <select id="restMin"><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="20">20 min</option></select>
+      <select id="restMin"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="20">20 minutes</option></select>
     </label>
     <label class="slider">Ujjayi pace <output id="oUjj"></output><input type="range" id="ujjayiBpm" min="2" max="4" step="0.5"></label>
     <label class="slider">Bhastrika pace <output id="oBh"></output><input type="range" id="bhastrikaBpm" min="15" max="35" step="5"></label>
     <label class="slider">Kriya medium pace <output id="oMed"></output><input type="range" id="medBpm" min="40" max="50" step="5"></label>
     <label class="slider">Kriya fast pace <output id="oFast"></output><input type="range" id="fastBpm" min="55" max="80" step="5"></label>
-    <button type="button" class="ghost small" id="resetPace">Reset to preset</button>
+    <button type="button" class="link" id="resetPace">Reset paces</button>
   </form>
 </dialog>
 
 <!-- ───────────── ABOUT ───────────── -->
-<dialog id="about" class="sheet">
+<dialog id="about" class="veil">
   <form method="dialog">
-    <div class="sheet-head"><h2 class="serif">How it works</h2><button class="icon" value="close" aria-label="Close">✕</button></div>
-    <p>Sudarshan Kriya Yoga (SKY) is a breath practice taught by the Art of Living Foundation. Its stages and rates have been described in medical research, and this guide times them precisely:</p>
+    <div class="veil-head"><h2>About the practice</h2><button class="x" value="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p>Sudarshan Kriya Yoga is a breath practice taught by the Art of Living Foundation. Researchers have described its stages and rates, and this guide times them to the millisecond.</p>
     <dl class="about">
-      <dt>Ujjayi · victorious breath</dt><dd>Slow throat-breathing at 2–4 breaths per minute, in three hand positions, with a 4 : 4 : 6 : 2 count (in : hold : out : hold).</dd>
-      <dt>Bhastrika · bellows breath</dt><dd>Rounds of 20 forceful breaths with the arms pumping up and down, then rest.</dd>
-      <dt>Om</dt><dd>Three chants on long, slow exhales, then silence.</dd>
-      <dt>Sudarshan Kriya</dt><dd>Rounds of rhythmic cyclical breathing: 20 slow (~20/min), 40 medium (40–50/min) and 40 fast (60–80/min), closing with slow breaths.</dd>
-      <dt>Rest</dt><dd>Lying down in stillness, letting the effects settle.</dd>
+      <dt>Ujjayi <span lang="sa">उज्जायी</span></dt><dd>Slow ocean-sounding breath at 2 to 4 breaths a minute, in three hand positions, counted 4 in, 4 hold, 6 out, 2 hold.</dd>
+      <dt>Bhastrika <span lang="sa">भस्त्रिका</span></dt><dd>Rounds of 20 forceful breaths with the arms pumping up and down, each followed by rest.</dd>
+      <dt>Om <span lang="sa">ॐ</span></dt><dd>Three chants on long, slow exhales, then silence.</dd>
+      <dt>Sudarshan Kriya <span lang="sa">सुदर्शन क्रिया</span></dt><dd>Rounds of rhythmic breathing: 20 slow (about 20 a minute), 40 medium (40 to 50) and 40 fast (60 to 80), closing with slow breaths.</dd>
+      <dt>Rest <span lang="sa">विश्राम</span></dt><dd>Lying down in stillness while the effects settle.</dd>
     </dl>
-    <p class="muted small">Every cue is scheduled on the audio clock, so the rhythm stays exact even at 80 breaths per minute. Sources: Zope &amp; Zope, Int J Yoga 2013; Brown &amp; Gerbarg, J Altern Complement Med 2005; Frontiers in Psychology 2024, 15:1327119.</p>
-    <p class="muted small">This app is an independent practice companion. It isn't a substitute for instruction from a certified teacher, or for medical care.</p>
-    <h3>Shortcuts</h3>
-    <p class="muted small">Space: pause / resume · ← →: previous / next stage · Esc: end session</p>
+    <p class="soft small">Sources: Zope &amp; Zope, International Journal of Yoga, 2013; Brown &amp; Gerbarg, Journal of Alternative and Complementary Medicine, 2005; Frontiers in Psychology, 2024, 15:1327119.</p>
+    <p class="soft small">This is an independent, free practice companion. It doesn't replace a certified teacher or medical care.</p>
+    <h3>Keys</h3>
+    <p class="soft small">Space pauses and resumes. The arrow keys move between stages. Esc ends the session.</p>
   </form>
 </dialog>
 

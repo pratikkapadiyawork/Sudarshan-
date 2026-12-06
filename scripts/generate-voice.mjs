@@ -3,7 +3,7 @@
 // API key at runtime (and no per-visit cost). Run, then commit /voice:
 //   ELEVENLABS_API_KEY=... [ELEVENLABS_VOICE_ID=...] node scripts/generate-voice.mjs
 import { writeFile, mkdir } from "node:fs/promises";
-import { PROMPTS } from "../prompts.js";
+import { PROMPTS_BY_LANG } from "../prompts.js";
 
 const key = process.env.ELEVENLABS_API_KEY;
 if (!key) { console.error("Set ELEVENLABS_API_KEY"); process.exit(1); }
@@ -12,8 +12,13 @@ const model = process.env.ELEVENLABS_MODEL || "eleven_multilingual_v2";
 const outDir = new URL("../voice/", import.meta.url);
 await mkdir(outDir, { recursive: true });
 
+const langs = (process.env.LANGS || "hi,en").split(",");
+const manifest = { model, langs: {} };
+for (const lang of langs) {
 const files = {};
-for (const [id, text] of Object.entries(PROMPTS)) {
+const dir = new URL(`${lang}/`, outDir);
+await mkdir(dir, { recursive: true });
+for (const [id, text] of Object.entries(PROMPTS_BY_LANG[lang])) {
   const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`, {
     method: "POST",
     headers: { "xi-api-key": key, "Content-Type": "application/json", Accept: "audio/mpeg" },
@@ -22,9 +27,11 @@ for (const [id, text] of Object.entries(PROMPTS)) {
   });
   if (!r.ok) { console.error(id, r.status, await r.text()); process.exit(1); }
   const name = `${id}.mp3`;
-  await writeFile(new URL(name, outDir), Buffer.from(await r.arrayBuffer()));
+  await writeFile(new URL(name, dir), Buffer.from(await r.arrayBuffer()));
   files[id] = name;
-  console.log("✓", id);
+  console.log("✓", lang, id);
 }
-await writeFile(new URL("manifest.json", outDir), JSON.stringify({ voiceId, model, files }, null, 2));
-console.log("Done →", Object.keys(files).length, "files in /voice");
+manifest.langs[lang] = { voiceId, files };
+}
+await writeFile(new URL("manifest.json", outDir), JSON.stringify(manifest, null, 2));
+console.log("Done →", langs.join(", "));

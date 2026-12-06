@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PRESETS, buildTimeline, stepAt, UJJAYI_RATIO } from "../timeline.js";
-import { PROMPTS } from "../prompts.js";
+import { PROMPTS_BY_LANG } from "../prompts.js";
 
 const near = (a, b, eps = 0.01) => assert.ok(Math.abs(a - b) <= eps, `${a} ≉ ${b}`);
 
@@ -19,7 +19,7 @@ for (const [name, p] of Object.entries(PRESETS)) {
   test(`${name}: breath counts and rates match the protocol`, () => {
     const tl = buildTimeline(p);
     const ins = (f) => tl.steps.filter((s) => s.phase === "in" && f(s));
-    assert.equal(ins((s) => s.label === "Ujjayi").length, 3 * p.ujjayiBreaths);
+    assert.equal(ins((s) => s.label === "Ujjayi" && s.kind === "breath").length, 3 * p.ujjayiBreaths);
     assert.equal(ins((s) => s.label === "Bhastrika").length, p.bhastrikaRounds * p.bhastrikaBreaths);
     assert.equal(ins((s) => s.kind === "chant").length, 3);
     assert.equal(ins((s) => s.tier === "Slow").length, p.kriyaRounds * p.slowN + p.finalSlowN);
@@ -47,8 +47,9 @@ for (const [name, p] of Object.entries(PRESETS)) {
     near(rest.end - rest.start, p.restMin * 60);
   });
 
-  test(`${name}: every spoken prompt exists and fits before the next one`, () => {
-    const tl = buildTimeline(p);
+  for (const lang of ["hi", "en"]) test(`${name}/${lang}: every spoken prompt exists and fits before the next one`, () => {
+    const PROMPTS = PROMPTS_BY_LANG[lang];
+    const tl = buildTimeline(p, { lang });
     for (const v of tl.voices) assert.ok(PROMPTS[v.id], v.id);
     // long prompts must not overlap: give each its estimated duration
     const long = tl.voices.filter((v) => !["kriya_medium", "kriya_fast"].includes(v.id) && !v.id.startsWith("cue_"));
