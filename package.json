@@ -1,0 +1,12 @@
+{
+  "name": "sudarshan",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Guided cyclical breath practice inspired by Sudarshan Kriya",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "voice": "node scripts/generate-voice.mjs"
+  },
+  "engines": { "node": ">=20" }
+}
