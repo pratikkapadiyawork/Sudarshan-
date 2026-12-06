@@ -29,6 +29,9 @@ The Ujjayi count ratio and hand positions are those commonly taught; they're adj
 
 ## Voice
 
+The bundled voice in `/voice` is a designed voice made with the open-source Kokoro TTS model (Apache-2.0): two Hindi male voices blended 65/35, slowed, pitched down about 6%, warmed and given a soft room sound (see `scripts/design-voice.py`). It's served as static MP3s, so the site costs nothing to run.
+
+
 Voice prompts are in `prompts.js` (original wording, Hindi and English). Interface strings are in `i18n.js`. The app picks the best source available:
 
 1. **Pre-recorded ElevenLabs files** in `/voice/hi` and `/voice/en` — run `ELEVENLABS_API_KEY=... ELEVENLABS_VOICE_ID=... npm run voice` and commit the folder. No runtime cost, so the site stays free.
