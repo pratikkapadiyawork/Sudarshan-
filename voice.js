@@ -33,7 +33,7 @@ export class VoiceManager {
   /** Find out which natural-voice source this deployment offers. */
   async detect() {
     try {
-      const r = await fetch("/voice/manifest.json", { cache: "no-cache" });
+      const r = await fetch("/voice/manifest.json?t=" + Date.now(), { cache: "no-store" });
       if (r.ok) { this.manifest = await r.json(); return (this.available = "static"); }
     } catch (e) {}
     try {
@@ -49,7 +49,7 @@ export class VoiceManager {
     return !!(m && m.files[id]);
   }
   url(id) {
-    if (this.hasStatic(id)) return `/voice/${this.lang}/${this.manifest.langs[this.lang].files[id]}`;
+    if (this.hasStatic(id)) return `/voice/${this.lang}/${this.manifest.langs[this.lang].files[id]}?v=${this.manifest.version || 1}`;
     return `/api/tts?lang=${this.lang}&id=${encodeURIComponent(id)}&v=${hash(prompt(this.lang, id))}`;
   }
 
